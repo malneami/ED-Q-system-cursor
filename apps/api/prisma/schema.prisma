@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Zone {
+  id    String @id @default(cuid())
+  name  String @unique
+  rooms Room[]
+  queues QueueEntry[]
+  tickets Ticket[] @relation("CurrentZoneTickets")
+  callEvents CallEvent[]
+}
+
+model Room {
+  id     String @id @default(cuid())
+  code   String @unique
+  zone   Zone   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  zoneId String
+  tickets Ticket[] @relation("CurrentRoomTickets")
+  callEvents CallEvent[]
+}
+
+model Ticket {
+  id        String       @id @default(cuid())
+  token     String       @unique
+  mrn       String?
+  name      String?
+  ctasLevel Int?
+  status    String
+  createdAt DateTime     @default(now())
+  manualPriorityBoost Int @default(0)
+
+  currentZone   Zone?   @relation("CurrentZoneTickets", fields: [currentZoneId], references: [id])
+  currentZoneId String?
+  currentRoom   Room?   @relation("CurrentRoomTickets", fields: [currentRoomId], references: [id])
+  currentRoomId String?
+
+  queueEntries QueueEntry[]
+  callEvents   CallEvent[]
+}
+
+model QueueEntry {
+  id        String   @id @default(cuid())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  zone      Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  zoneId    String
+  status    String   // waiting|called|completed|noshow
+  priorityScore Int  @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([zoneId, status])
+}
+
+model CallEvent {
+  id        String   @id @default(cuid())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  zone      Zone?    @relation(fields: [zoneId], references: [id])
+  zoneId    String?
+  room      Room?    @relation(fields: [roomId], references: [id])
+  roomId    String?
+  action    String   // call|recall|transfer|complete|noshow
+  at        DateTime @default(now())
+  actorUserId String?
+}
+
+model User {
+  id   String @id @default(cuid())
+  name String
+  role String
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String
+  details     String?
+  at          DateTime @default(now())
+}
+
+

@@ -1,0 +1,452 @@
+import express from 'express';
+import cors from 'cors';
+import { v4 as uuidv4 } from 'uuid';
+import multer from 'multer';
+import { parse } from 'csv-parse';
+import type { DisplaySnapshot } from '@shared/types';
+import { computePriorityScore } from '@shared/priority';
+import { prisma } from './prisma';
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// SSE clients
+type SSEClient = { id: string; res: express.Response };
+const sseClients: SSEClient[] = [];
+
+// Config
+const NEXT_UP_COUNT = 5;
+const PORT = process.env.PORT ? Number(process.env.PORT) : 4000;
+
+// Seed zones/rooms on first run
+async function seedZonesAndRooms(): Promise<void> {
+	const existing = await prisma.zone.count();
+	if (existing > 0) return;
+	const seed: { name: string; codes: string[] }[] = [
+		{ name: 'Triage', codes: ['T1', 'T2', 'T3', 'T4'] },
+		{ name: 'Rapid Assessment', codes: ['RA1', 'RA2', 'RA3', 'RA4'] },
+		{ name: 'Fast Track', codes: Array.from({ length: 8 }, (_, i) => `FT${i + 1}`) },
+		{ name: 'Acute', codes: Array.from({ length: 12 }, (_, i) => `A${i + 1}`) },
+		{ name: 'Resuscitation', codes: ['R1', 'R2', 'R3', 'R4'] },
+		{ name: 'Pediatrics', codes: Array.from({ length: 6 }, (_, i) => `P${i + 1}`) },
+		{ name: 'Isolation', codes: ['ISO1', 'ISO2', 'ISO3'] },
+		{ name: 'Imaging', codes: ['XR1', 'XR2', 'XR3'] },
+		{ name: 'Procedure', codes: ['PR1', 'PR2', 'PR3'] },
+		{ name: 'Observation', codes: Array.from({ length: 12 }, (_, i) => `OBS${i + 1}`) },
+		{ name: 'Discharge', codes: ['DC1', 'DC2', 'DC3'] },
+	];
+	for (const z of seed) {
+		const zone = await prisma.zone.create({ data: { name: z.name } });
+		for (const code of z.codes) {
+			await prisma.room.create({ data: { code, zoneId: zone.id } });
+		}
+	}
+}
+
+async function formatSnapshot(): Promise<DisplaySnapshot> {
+	const [zones, waitingTickets, waitingEntries, calledTickets] = await Promise.all([
+		prisma.zone.findMany(),
+		prisma.ticket.findMany({ where: { status: 'pretriage' }, select: { token: true } }),
+		prisma.queueEntry.findMany({
+			where: { status: 'waiting' },
+			include: { ticket: true, zone: true },
+		}),
+		prisma.ticket.findMany({
+			where: { status: 'called' },
+			include: { currentZone: true, currentRoom: true },
+		}),
+	]);
+
+	const waitingForTriage = waitingTickets.map((t) => t.token);
+
+	const waitingByZone: Record<string, string[]> = {};
+	const nextUpByZone: Record<string, string[]> = {};
+
+	for (const z of zones) {
+		const entriesForZone = waitingEntries.filter((qe) => qe.zoneId === z.id);
+		waitingByZone[z.name] = entriesForZone.map((qe) => qe.ticket.token);
+		const ranked = rankQueueForZoneSync(entriesForZone);
+		nextUpByZone[z.name] = ranked.slice(0, NEXT_UP_COUNT).map((qe) => qe.ticket.token);
+	}
+
+	const nowCalling = calledTickets.map((t) => ({
+		token: t.token,
+		zoneName: t.currentZone?.name,
+		roomCode: t.currentRoom?.code || undefined,
+	}));
+
+	return { waitingForTriage, waitingByZone, nextUpByZone, nowCalling };
+}
+
+async function broadcastSnapshot(): Promise<void> {
+	const snapshot = await formatSnapshot();
+	const payload = `data: ${JSON.stringify(snapshot)}\n\n`;
+	for (const client of sseClients) {
+		try {
+			client.res.write(payload);
+		} catch {
+			// ignore write errors
+		}
+	}
+}
+
+function rankQueueForZoneSync(entries: Array<any>): Array<any> {
+	const now = Date.now();
+	const ranked = entries
+		.map((qe) => {
+			const t = qe.ticket;
+			const waitingMinutes = Math.max(0, (now - new Date(qe.createdAt).getTime()) / 60000);
+			const score = computePriorityScore({
+				ctasLevel: (t?.ctasLevel as any) || undefined,
+				waitingMinutes,
+				manualBoost: (t?.manualPriorityBoost as any) || 0,
+			});
+			return { ...qe, priorityScore: score };
+		})
+		.sort((a, b) => {
+			if (b.priorityScore !== a.priorityScore) return b.priorityScore - a.priorityScore;
+			return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+		});
+	return ranked;
+}
+
+// Routes
+app.get('/zones', async (_req, res) => {
+	const zones = await prisma.zone.findMany();
+	return res.json(zones);
+});
+app.get('/rooms', async (_req, res) => {
+	const rooms = await prisma.room.findMany();
+	return res.json(rooms);
+});
+
+// List tickets (staff)
+app.get('/tickets', async (_req, res) => {
+	const t = await prisma.ticket.findMany();
+	return res.json(t);
+});
+
+// Create token
+app.post('/tickets', async (req, res) => {
+	const { token, mrn, name } = req.body ?? {};
+	if (!token || typeof token !== 'string') {
+		return res.status(400).json({ error: 'token is required' });
+	}
+	try {
+		const t = await prisma.ticket.create({
+			data: {
+				token,
+				mrn,
+				name,
+				status: 'pretriage',
+			},
+		});
+		await broadcastSnapshot();
+		return res.json(t);
+	} catch (e: any) {
+		return res.status(400).json({ error: e?.message || 'create failed' });
+	}
+});
+
+// Update ticket (CTAS, destination zone, status)
+app.patch('/tickets/:id', async (req, res) => {
+	const id = req.params.id;
+	const t = await prisma.ticket.findUnique({ where: { id } });
+	if (!t) return res.status(404).json({ error: 'not found' });
+	const { ctasLevel, destinationZoneId, status, manualPriorityBoost } = req.body ?? {};
+	if (ctasLevel && ![1, 2, 3, 4, 5].includes(ctasLevel)) {
+		return res.status(400).json({ error: 'invalid ctasLevel' });
+	}
+	try {
+		let updated = await prisma.ticket.update({
+			where: { id },
+			data: {
+				ctasLevel: ctasLevel ?? t.ctasLevel,
+				manualPriorityBoost:
+					typeof manualPriorityBoost === 'number'
+						? Math.max(0, Math.min(50, manualPriorityBoost))
+						: t.manualPriorityBoost,
+				status: (status as any) ?? t.status,
+			},
+		});
+		if (destinationZoneId) {
+			const zone = await prisma.zone.findUnique({ where: { id: destinationZoneId } });
+			if (!zone) return res.status(400).json({ error: 'invalid destination zone' });
+			const newStatus = updated.status === 'pretriage' ? 'waiting' : updated.status;
+			updated = await prisma.ticket.update({
+				where: { id },
+				data: {
+					currentZoneId: destinationZoneId,
+					status: newStatus as any,
+				},
+			});
+			// Ensure a waiting queue entry exists
+			const existing = await prisma.queueEntry.findFirst({
+				where: { ticketId: id, zoneId: destinationZoneId, status: { not: 'completed' } },
+			});
+			if (existing) {
+				await prisma.queueEntry.update({ where: { id: existing.id }, data: { status: 'waiting' } });
+			} else {
+				await prisma.queueEntry.create({
+					data: { ticketId: id, zoneId: destinationZoneId, status: 'waiting' },
+				});
+			}
+		}
+		await broadcastSnapshot();
+		return res.json(updated);
+	} catch (e: any) {
+		return res.status(400).json({ error: e?.message || 'update failed' });
+	}
+});
+
+// Enqueue explicitly
+app.post('/queues/:zoneId/enqueue', async (req, res) => {
+	const { ticketId } = req.body ?? {};
+	const zoneId = req.params.zoneId;
+	const t = await prisma.ticket.findUnique({ where: { id: ticketId } });
+	if (!t) return res.status(404).json({ error: 'ticket not found' });
+	const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+	if (!zone) return res.status(400).json({ error: 'invalid zone' });
+	await prisma.ticket.update({ where: { id: ticketId }, data: { currentZoneId: zoneId, status: 'waiting' } });
+	const qe = await prisma.queueEntry.create({
+		data: { ticketId, zoneId, status: 'waiting' },
+	});
+	await broadcastSnapshot();
+	return res.json(qe);
+});
+
+// Call next for a room
+app.post('/queues/:zoneId/call-next', async (req, res) => {
+	const zoneId = req.params.zoneId;
+	const { roomCode } = req.query as { roomCode?: string };
+	const waitingEntries = await prisma.queueEntry.findMany({
+		where: { zoneId, status: 'waiting' },
+		include: { ticket: true },
+	});
+	if (waitingEntries.length === 0) return res.status(404).json({ error: 'no waiting tickets' });
+	const ranked = rankQueueForZoneSync(waitingEntries);
+	const next = ranked[0];
+	const room = roomCode ? await prisma.room.findUnique({ where: { code: roomCode } }) : null;
+	const updatedQe = await prisma.queueEntry.update({
+		where: { id: next.id },
+		data: { status: 'called' },
+	});
+	const updatedTicket = await prisma.ticket.update({
+		where: { id: next.ticketId },
+		data: { status: 'called', currentRoomId: room?.id },
+	});
+	const ev = await prisma.callEvent.create({
+		data: {
+			ticketId: updatedTicket.id,
+			zoneId,
+			roomId: room?.id,
+			action: 'call',
+		},
+	});
+	await broadcastSnapshot();
+	return res.json({ called: updatedTicket, queueEntry: updatedQe, event: ev });
+});
+
+// Recall
+app.post('/calls/:ticketId/recall', async (req, res) => {
+	const ticketId = req.params.ticketId;
+	const t = await prisma.ticket.findUnique({ where: { id: ticketId } });
+	if (!t) return res.status(404).json({ error: 'ticket not found' });
+	const qe = await prisma.queueEntry.findFirst({ where: { ticketId, status: 'called' } });
+	if (!qe) return res.status(400).json({ error: 'ticket is not in called state' });
+	const ev = await prisma.callEvent.create({
+		data: { ticketId, zoneId: qe.zoneId, roomId: t.currentRoomId || undefined, action: 'recall' },
+	});
+	await broadcastSnapshot();
+	return res.json({ recalled: t, event: ev });
+});
+
+// Transfer
+app.post('/tickets/:id/transfer', async (req, res) => {
+	const id = req.params.id;
+	const { toZoneId } = req.body ?? {};
+	const t = await prisma.ticket.findUnique({ where: { id } });
+	if (!t) return res.status(404).json({ error: 'ticket not found' });
+	const zone = await prisma.zone.findUnique({ where: { id: toZoneId } });
+	if (!zone) return res.status(400).json({ error: 'invalid zone' });
+	await prisma.queueEntry.updateMany({
+		where: { ticketId: id, status: { not: 'completed' } },
+		data: { status: 'completed' },
+	});
+	const qe = await prisma.queueEntry.create({
+		data: { ticketId: id, zoneId: toZoneId, status: 'waiting' },
+	});
+	const updated = await prisma.ticket.update({
+		where: { id },
+		data: { currentZoneId: toZoneId, currentRoomId: null, status: 'waiting' },
+	});
+	const ev = await prisma.callEvent.create({
+		data: { ticketId: id, zoneId: toZoneId, action: 'transfer' },
+	});
+	await broadcastSnapshot();
+	return res.json({ ticket: updated, queueEntry: qe, event: ev });
+});
+
+// Complete
+app.post('/tickets/:id/complete', async (req, res) => {
+	const id = req.params.id;
+	const t = await prisma.ticket.findUnique({ where: { id } });
+	if (!t) return res.status(404).json({ error: 'ticket not found' });
+	const updated = await prisma.ticket.update({ where: { id }, data: { status: 'completed' } });
+	await prisma.queueEntry.updateMany({
+		where: { ticketId: id, status: { not: 'completed' } },
+		data: { status: 'completed' },
+	});
+	const ev = await prisma.callEvent.create({ data: { ticketId: id, action: 'complete' } });
+	await broadcastSnapshot();
+	return res.json({ ticket: updated, event: ev });
+});
+
+// No-show
+app.post('/tickets/:id/noshow', async (req, res) => {
+	const id = req.params.id;
+	const t = await prisma.ticket.findUnique({ where: { id } });
+	if (!t) return res.status(404).json({ error: 'ticket not found' });
+	const updated = await prisma.ticket.update({ where: { id }, data: { status: 'noshow' } });
+	await prisma.queueEntry.updateMany({
+		where: { ticketId: id, status: { not: 'completed' } },
+		data: { status: 'noshow' },
+	});
+	const ev = await prisma.callEvent.create({ data: { ticketId: id, action: 'noshow' } });
+	await broadcastSnapshot();
+	return res.json({ ticket: updated, event: ev });
+});
+
+// Get queue for zone (staff)
+app.get('/queues/:zoneId', async (req, res) => {
+	const zoneId = req.params.zoneId;
+	const zone = await prisma.zone.findUnique({ where: { id: zoneId } });
+	if (!zone) return res.status(404).json({ error: 'zone not found' });
+	const waitingEntries = await prisma.queueEntry.findMany({
+		where: { zoneId, status: 'waiting' },
+		include: { ticket: true },
+	});
+	const ranked = rankQueueForZoneSync(waitingEntries);
+	const result = ranked.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
+	return res.json({ zone, queue: result });
+});
+
+// Drag-and-drop import (CSV/XLSX/PDF stub) -> bulk token creation
+const upload = multer({ storage: multer.memoryStorage() });
+app.post('/import', upload.single('file'), async (req, res) => {
+	if (!req.file) return res.status(400).json({ error: 'file is required' });
+	const filename = req.file.originalname.toLowerCase();
+	const buffer = req.file.buffer;
+
+	let rows: Array<{ mrn?: string; name?: string; token?: string }> = [];
+
+	if (filename.endsWith('.csv')) {
+		const csv = await new Promise<string>((resolve) => resolve(buffer.toString('utf8')));
+		rows = await new Promise((resolve, reject) => {
+			const out: any[] = [];
+			parse(csv, { columns: true, skip_empty_lines: true })
+				.on('readable', function () {
+					let record;
+					while ((record = this.read())) out.push(record);
+				})
+				.on('end', () => resolve(out))
+				.on('error', reject);
+		});
+	} else if (filename.endsWith('.xlsx')) {
+		try {
+			// Lazy import to avoid hard dependency if not installed
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			const xlsx = require('xlsx');
+			const wb = xlsx.read(buffer, { type: 'buffer' });
+			const sheet = wb.Sheets[wb.SheetNames[0]];
+			rows = xlsx.utils.sheet_to_json(sheet);
+		} catch {
+			return res.status(400).json({ error: 'XLSX parsing not available on server' });
+		}
+	} else if (filename.endsWith('.pdf')) {
+		try {
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			const pdf = require('pdf-parse');
+			const data = await pdf(buffer);
+			const text: string = data.text || '';
+			// Very naive smart extraction: MRN and Name by regex (customize for your format)
+			const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+			for (const line of lines) {
+				const mrnMatch = line.match(/MRN[:\s]+([A-Za-z0-9\-]+)/i);
+				const nameMatch = line.match(/Name[:\s]+([A-Za-z ,.'-]+)/i);
+				if (mrnMatch || nameMatch) {
+					rows.push({ mrn: mrnMatch?.[1], name: nameMatch?.[1] });
+				}
+			}
+			if (rows.length === 0) {
+				return res.status(400).json({ error: 'No patient rows detected in PDF' });
+			}
+		} catch {
+			return res.status(400).json({ error: 'PDF parsing/OCR not available on server' });
+		}
+	} else {
+		return res.status(400).json({ error: 'Unsupported file type. Use CSV, XLSX, or PDF.' });
+	}
+
+	// Deduplicate by MRN when present
+	const created: any[] = [];
+	for (const row of rows) {
+		const mrn = typeof row.mrn === 'string' ? row.mrn.trim() : undefined;
+		const name = typeof row.name === 'string' ? row.name.trim() : undefined;
+		// Skip empty rows
+		if (!mrn && !name && !row.token) continue;
+		// Avoid duplicate MRNs
+		if (mrn) {
+			const dup = await prisma.ticket.findFirst({ where: { mrn, status: { not: 'completed' } } });
+			if (dup) continue;
+		}
+		// Generate token if not provided (prefix 'Q' + count)
+		const count = await prisma.ticket.count();
+		const token = (row.token && String(row.token).trim()) || `Q-${(count + 1).toString().padStart(3, '0')}`;
+		try {
+			const t = await prisma.ticket.create({
+				data: { token, mrn, name, status: 'pretriage' },
+			});
+			created.push(t);
+		} catch {
+			// skip row on create error (e.g., duplicate token)
+		}
+	}
+	await broadcastSnapshot();
+	return res.json({ created });
+});
+
+// SSE stream for public display
+app.get('/display/stream', (req, res) => {
+	res.setHeader('Content-Type', 'text/event-stream');
+	res.setHeader('Cache-Control', 'no-cache');
+	res.setHeader('Connection', 'keep-alive');
+	res.flushHeaders?.();
+
+	const id = uuidv4();
+	sseClients.push({ id, res });
+	// Send initial snapshot
+	(async () => {
+		const snap = await formatSnapshot();
+		res.write(`data: ${JSON.stringify(snap)}\n\n`);
+	})();
+
+	req.on('close', () => {
+		const idx = sseClients.findIndex((c) => c.id === id);
+		if (idx >= 0) sseClients.splice(idx, 1);
+	});
+});
+
+app.get('/', (_req, res) => {
+	res.json({ ok: true });
+});
+
+seedZonesAndRooms().finally(() => {
+	app.listen(PORT, () => {
+		// eslint-disable-next-line no-console
+		console.log(`ED-Q API listening on http://localhost:${PORT}`);
+	});
+});
+
+

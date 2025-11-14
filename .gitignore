@@ -7,6 +7,7 @@ apps/**/dist
 apps/api/prisma/data/
 apps/api/.env
 .env
+.env.local
 *.log
 .DS_Store
 coverage/

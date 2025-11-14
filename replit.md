@@ -1,0 +1,88 @@
+# ED Queue System - Replit Migration
+
+## Overview
+An Emergency Department Queue Management System with:
+- Backend API (Express.js + Prisma + PostgreSQL)
+- Admin dashboard (Next.js)
+- Public display board (Next.js)
+
+Migrated from Vercel to Replit on November 14, 2024.
+
+## Recent Changes
+- **2024-11-14**: Migrated from Vercel to Replit
+  - Changed database from SQLite to PostgreSQL (Replit built-in database)
+  - Configured Next.js apps to bind to 0.0.0.0 for Replit compatibility
+  - Updated API port from 4000 to 3000 (Replit port constraints)
+  - Admin dashboard runs on port 5000 (exposed to public)
+  - Display board configured for port 5001
+  - Fixed TypeScript compilation errors
+  - Set up environment variables for API URLs
+
+## Project Architecture
+
+### Monorepo Structure
+```
+├── apps/
+│   ├── api/              # Express backend (port 3000)
+│   ├── web-admin/        # Admin interface (port 5000)
+│   └── web-display/      # Public display (port 5001)
+└── packages/
+    └── shared/           # Shared types and utilities
+```
+
+### Technology Stack
+- **Backend**: Node.js, Express, Prisma ORM
+- **Frontend**: Next.js 14, React 18, TypeScript
+- **Database**: PostgreSQL (Replit managed)
+- **Package Manager**: npm (workspaces)
+
+### Database Schema
+- **Zone**: Emergency department zones (Triage, Acute, etc.)
+- **Room**: Individual rooms within zones
+- **Ticket**: Patient queue tickets
+- **QueueEntry**: Queue positions for tickets in zones
+- **CallEvent**: Audit log of patient calls/transfers
+- **User**: Staff users
+- **AuditLog**: System audit trail
+
+### Key Features
+1. Patient registration and token generation
+2. CTAS-based priority scoring
+3. Multi-zone queue management
+4. Real-time display updates via Server-Sent Events (SSE)
+5. CSV/XLSX/PDF import for bulk registration
+6. Transfer and recall functionality
+
+## Environment Configuration
+
+### Required Environment Variables
+- `DATABASE_URL`: PostgreSQL connection string (auto-configured by Replit)
+- `NEXT_PUBLIC_API_URL`: API base URL for frontend apps
+- `NEXT_PUBLIC_API_STREAM_URL`: SSE stream endpoint for real-time updates
+
+### Port Configuration
+- API: 3000 (internal)
+- Admin Dashboard: 5000 (public-facing via Replit webview)
+- Display Board: 5001 (internal)
+
+## Development Workflows
+
+### Active Workflows
+1. **api**: Runs the Express backend (`npm run dev:api`)
+2. **web-admin**: Runs the admin dashboard (`npm run dev:admin`)
+
+### Commands
+- `npm run dev:api`: Start API server with hot reload
+- `npm run dev:admin`: Start admin dashboard
+- `npm run dev:display`: Start display board
+- `cd apps/api && npx prisma migrate dev`: Create new database migration
+- `cd apps/api && npx prisma studio`: Open Prisma Studio for database management
+
+## Replit-Specific Configurations
+- Next.js configured with `-p <port> -H 0.0.0.0` for proper binding
+- Database uses Replit's managed PostgreSQL instead of SQLite
+- Environment variables linked via `.env.local` symlinks to app directories
+- API uses Replit-supported port 3000 instead of original 4000
+
+## User Preferences
+None documented yet.

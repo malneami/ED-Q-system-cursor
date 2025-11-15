@@ -53,6 +53,7 @@ export default function DisplayBoard() {
 
   useEffect(() => {
     const es = new EventSource(process.env.NEXT_PUBLIC_API_STREAM_URL || 'http://localhost:3000/display/stream');
+    let isFirstLoad = true;
     
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
@@ -66,12 +67,15 @@ export default function DisplayBoard() {
         const prev = prevCalledRef.current;
         const current = new Set<string>(data.nowCalling.map((c) => c.token));
         const newlyCalled: string[] = [];
+        
         for (const c of current) {
           if (!prev.has(c) && !announcedTokensRef.current.has(c)) {
             newlyCalled.push(c);
           }
         }
+        
         prevCalledRef.current = current;
+        
         if (newlyCalled.length > 0) {
           const now = Date.now();
           for (const tok of newlyCalled) {
@@ -82,9 +86,22 @@ export default function DisplayBoard() {
           newCalledTokens.forEach(token => {
             recentlyCalledHistoryRef.current = [token, ...recentlyCalledHistoryRef.current.filter(t => t.token !== token.token)].slice(0, 3);
           });
-          handleNewCall(newCalledTokens);
+          
+          if (!isFirstLoad) {
+            handleNewCall(newCalledTokens);
+          }
           forceTick((v) => v + 1);
         }
+        
+        if (isFirstLoad) {
+          if (data.nowCalling.length > 0) {
+            data.nowCalling.forEach(token => {
+              recentlyCalledHistoryRef.current = [token, ...recentlyCalledHistoryRef.current.filter(t => t.token !== token.token)].slice(0, 3);
+            });
+          }
+          isFirstLoad = false;
+        }
+        
         setSnapshot(data);
       } catch {
       }
@@ -285,6 +302,40 @@ export default function DisplayBoard() {
   const totalCalling = snapshot.nowCalling.length;
   const mostRecentCall = snapshot.nowCalling.length > 0 ? snapshot.nowCalling[0] : null;
 
+  const waitingTimeEstimates = useMemo(() => {
+    const AVG_TIME_PER_PATIENT = 3;
+    const estimates: { zone: string; count: number; minutes: number }[] = [];
+    
+    const triageCount = snapshot.waitingForTriage.length;
+    if (triageCount > 0) {
+      estimates.push({
+        zone: 'Triage',
+        count: triageCount,
+        minutes: triageCount * AVG_TIME_PER_PATIENT,
+      });
+    }
+    
+    const fastTrackCount = snapshot.waitingByZone['Fast Track']?.length || 0;
+    if (fastTrackCount > 0) {
+      estimates.push({
+        zone: 'Fast Track',
+        count: fastTrackCount,
+        minutes: fastTrackCount * AVG_TIME_PER_PATIENT,
+      });
+    }
+    
+    const clinicCount = snapshot.waitingByZone['Clinic']?.length || 0;
+    if (clinicCount > 0) {
+      estimates.push({
+        zone: 'Clinic',
+        count: clinicCount,
+        minutes: clinicCount * AVG_TIME_PER_PATIENT,
+      });
+    }
+    
+    return estimates;
+  }, [snapshot]);
+
   return (
     <Layout title="📺 Display Board">
       <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white rounded-lg -m-8 min-h-screen">
@@ -316,6 +367,30 @@ export default function DisplayBoard() {
             </Button>
           </div>
         </header>
+
+        {/* Waiting Time Estimates Banner */}
+        {waitingTimeEstimates.length > 0 && (
+          <div className="px-6 pt-6">
+            <div className="bg-gradient-to-r from-purple-900/60 via-blue-900/60 to-green-900/60 rounded-xl p-6 border-2 border-purple-600/40 shadow-lg">
+              <div className="flex items-center justify-center gap-8 flex-wrap">
+                <div className="text-2xl font-bold text-purple-200">⏱️ Estimated Wait Times</div>
+                {waitingTimeEstimates.map((est, idx) => (
+                  <div key={est.zone} className="flex items-center gap-4 px-6 py-3 bg-gray-900/50 rounded-lg border border-gray-700">
+                    <div>
+                      <div className="text-sm text-gray-400 font-medium">{est.zone}</div>
+                      <div className="text-3xl font-black text-white">{est.count} {est.count === 1 ? 'patient' : 'patients'}</div>
+                    </div>
+                    <div className="h-12 w-px bg-gray-600"></div>
+                    <div>
+                      <div className="text-sm text-gray-400">Est. Wait</div>
+                      <div className="text-3xl font-black text-green-400">~{est.minutes} min</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         
         <main className="p-6">
           <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">

@@ -9,6 +9,13 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Fixed Display Board Duplicate Announcements
+  - **Root Cause**: EventSource was recreating connection whenever sound mode changed, causing duplicate announcements
+  - **Solution**: Removed soundMode dependency from EventSource useEffect, maintains single stable SSE connection
+  - **Implementation**: Added soundModeRef to track current sound mode without triggering reconnections
+  - **Result**: Each patient token is now announced exactly once when first called
+  - **Benefits**: Stable connection, no more duplicate voice/chime announcements, sound mode changes still work correctly
+
 - **2024-11-15**: Added Quick Call Feature to Triage Page
   - **Call Next Button**: Added "📞 Call Next" button in Triage page header for quick patient calling
   - **Automatic Zone Selection**: Automatically calls to "Triage" zone (or first available zone if Triage doesn't exist)

@@ -36,7 +36,6 @@ model Ticket {
   status    String
   createdAt DateTime     @default(now())
   registrationDate DateTime @default(now())
-  callCount Int          @default(0)
   manualPriorityBoost Int @default(0)
   manualPriorityBoostReason String?
   manualPriorityBoostedAt DateTime?
@@ -74,7 +73,7 @@ model CallEvent {
   zoneId    String?
   room      Room?    @relation(fields: [roomId], references: [id])
   roomId    String?
-  action    String   // call|recall|call_again|transfer|complete|noshow
+  action    String   // call|recall|transfer|complete|noshow
   at        DateTime @default(now())
   actorUserId String?
 }

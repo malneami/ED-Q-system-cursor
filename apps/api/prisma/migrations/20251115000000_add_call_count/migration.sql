@@ -1,2 +1,0 @@
--- AlterTable
-ALTER TABLE "Ticket" ADD COLUMN "callCount" INTEGER NOT NULL DEFAULT 0;

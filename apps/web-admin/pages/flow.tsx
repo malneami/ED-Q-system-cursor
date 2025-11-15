@@ -227,32 +227,6 @@ export default function FlowBoard() {
     }
   }
 
-  async function callAgain(ticketId: string) {
-    setProcessing(`call-again-${ticketId}`);
-    setError('');
-    try {
-      const res = await fetch(`${apiBase}/tickets/${ticketId}/call-again`, { 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ actorUserId: null }),
-      });
-      
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || res.statusText);
-      }
-      
-      const data = await res.json();
-      setStatus(`🔔 Patient called again (${data.callCount}x)`);
-      setTimeout(() => setStatus(''), 3000);
-      await fetchQueue();
-    } catch (err: any) {
-      setError(err.message || 'Call again failed');
-    } finally {
-      setProcessing('');
-    }
-  }
-
   const getCtasVariant = (ctas?: number): 'ctas1' | 'ctas2' | 'ctas3' | 'ctas4' | 'ctas5' | 'default' => {
     if (!ctas || ctas < 1 || ctas > 5) return 'default';
     return `ctas${ctas}` as any;
@@ -542,7 +516,7 @@ export default function FlowBoard() {
                         {row.ticket?.manualPriorityBoost === 0 && (
                           <Button
                             size="sm"
-                            variant="primary"
+                            variant="warning"
                             onClick={() => openBoostModal(row.ticket?.id, row.ticket?.token)}
                           >
                             🔥 Boost
@@ -612,26 +586,14 @@ export default function FlowBoard() {
                       {row.ticket?.manualPriorityBoost > 0 && (
                         <Badge variant="warning" className="text-xs">🔥</Badge>
                       )}
-                      {row.ticket?.callCount > 1 && (
-                        <Badge variant="primary" className="text-xs">Called {row.ticket.callCount}x</Badge>
-                      )}
                     </div>
                     <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       {row.ticket?.ctasLevel ? `CTAS ${row.ticket.ctasLevel}` : 'No CTAS'}
                     </div>
                   </div>
-                  <Badge variant="primary">Called</Badge>
+                  <Badge variant="info">Called</Badge>
                 </div>
                 <div className="space-y-2">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => callAgain(row.ticket?.id)}
-                    disabled={processing === `call-again-${row.ticket?.id}`}
-                    className="w-full"
-                  >
-                    {processing === `call-again-${row.ticket?.id}` ? 'Calling...' : '🔔 Call Again'}
-                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"

@@ -8,7 +8,6 @@ export interface DisplaySnapshot {
     token: string;
     zoneName?: string;
     roomCode?: string;
-    callCount?: number;
   }>;
 }
 

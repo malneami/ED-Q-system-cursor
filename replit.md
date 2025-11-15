@@ -31,6 +31,11 @@ The project is organized as a monorepo:
     - Enhanced "Now Calling" section with pulse animation for new calls, and CTAS color coding (red for CTAS 1, orange for CTAS 2, etc.).
     - Bilingual display support (English and Arabic) with RTL formatting and Arabic TTS.
     - Waiting time estimates for Triage, Fast Track, and Clinic zones based on average patient time.
+- **Patient Registration with Auto-Triage**:
+    - Drag-and-drop CSV/PDF upload with instant preview and client-side parsing (CSV) or server-side parsing (PDF).
+    - Comprehensive validation with detailed error messaging for partial failures.
+    - Automatic assignment to Triage zone on registration (single or bulk) so nurses can immediately use "Call Next".
+    - Smart queue management: patients automatically removed from Triage queue when assigned to destination zone.
 - **Settings Feature**: Comprehensive management for zones, rooms, system-wide configurations (hospital name, token prefix, daily token reset time, auto-delete thresholds), and user management with role assignment (ADMIN, DOCTOR, NURSE, RECEPTIONIST).
 - **Daily Token Reset System**: Automatic daily token counter reset at configurable time (default 7:00 AM) with background scheduler running every minute. Token numbering restarts from configurable start value while preserving existing patients until auto-deleted.
 - **Auto-Delete System**: Configurable automatic deletion of ALL tickets (waiting + completed) after specified hours (default 24 hours). Handles both new tickets (with registrationDate) and legacy tickets (using createdAt as fallback).

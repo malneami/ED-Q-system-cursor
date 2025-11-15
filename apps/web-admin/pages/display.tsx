@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
-import Button from '../components/ui/Button';
+import { Button } from '../components/Button';
 
 type DisplayToken = { token: string; zoneName?: string; roomCode?: string };
 type DisplaySnapshot = {

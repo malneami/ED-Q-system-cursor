@@ -1,16 +1,28 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useTheme } from './ThemeProvider';
+import { useKeyboardShortcuts, getDefaultShortcuts } from '../hooks/useKeyboardShortcuts';
+import { KeyboardShortcutsHelp } from './ui/KeyboardShortcutsHelp';
 
 interface LayoutProps {
   children: ReactNode;
   title?: string;
+  onSearchFocus?: () => void;
 }
 
-export function Layout({ children, title }: LayoutProps) {
+export function Layout({ children, title, onSearchFocus }: LayoutProps) {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const [showHelp, setShowHelp] = useState(false);
+
+  const shortcuts = getDefaultShortcuts(
+    router,
+    () => setShowHelp(true),
+    onSearchFocus
+  );
+
+  useKeyboardShortcuts({ shortcuts, enabled: !showHelp });
 
   const navItems = [
     { href: '/', label: 'Dashboard', icon: '🏠' },
@@ -50,7 +62,17 @@ export function Layout({ children, title }: LayoutProps) {
                 })}
               </div>
             </div>
-            <div className="flex items-center">
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => setShowHelp(true)}
+                className="p-2 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                aria-label="Show keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+              </button>
               <button
                 onClick={toggleTheme}
                 className="p-2 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
@@ -70,6 +92,12 @@ export function Layout({ children, title }: LayoutProps) {
         )}
         {children}
       </main>
+
+      <KeyboardShortcutsHelp
+        isOpen={showHelp}
+        onClose={() => setShowHelp(false)}
+        shortcuts={shortcuts}
+      />
     </div>
   );
 }

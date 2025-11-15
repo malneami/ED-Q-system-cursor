@@ -1,6 +1,7 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, SearchBar, Checkbox, BulkActionsToolbar } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
+import type { SearchBarRef } from '../components/ui/SearchBar';
 
 type Zone = { id: string; name: string };
 type Ticket = { id: string; token: string; status: string; mrn?: string; name?: string; ctasLevel?: number };
@@ -28,6 +29,7 @@ export default function Triage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkCtas, setBulkCtas] = useState<number | null>(null);
   const [bulkZone, setBulkZone] = useState<string | null>(null);
+  const searchBarRef = useRef<SearchBarRef>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -201,14 +203,14 @@ export default function Triage() {
 
   if (loading) {
     return (
-      <Layout title="Triage">
+      <Layout title="Triage" onSearchFocus={() => searchBarRef.current?.focus()}>
         <Loading message="Loading pretriage queue..." />
       </Layout>
     );
   }
 
   return (
-    <Layout title="Triage">
+    <Layout title="Triage" onSearchFocus={() => searchBarRef.current?.focus()}>
       <Card description="Assign CTAS level and destination zone to patients in pretriage">
         <div className="mb-4 space-y-4">
           <div className="flex items-center justify-between">
@@ -229,6 +231,7 @@ export default function Triage() {
           </div>
           
           <SearchBar
+            ref={searchBarRef}
             placeholder="Search by token, MRN, or name..."
             onSearch={setSearchQuery}
             className="max-w-md"

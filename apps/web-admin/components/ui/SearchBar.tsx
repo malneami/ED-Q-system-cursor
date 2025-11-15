@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import { Input } from '../Input';
 
 interface SearchBarProps {
@@ -8,14 +8,25 @@ interface SearchBarProps {
   className?: string;
 }
 
-export function SearchBar({ 
+export interface SearchBarRef {
+  focus: () => void;
+}
+
+export const SearchBar = forwardRef<SearchBarRef, SearchBarProps>(function SearchBar({ 
   placeholder = 'Search...', 
   onSearch,
   debounceMs = 300,
   className = ''
-}: SearchBarProps) {
+}, ref) {
   const [value, setValue] = useState('');
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      inputRef.current?.focus();
+    }
+  }));
 
   useEffect(() => {
     if (timeoutRef.current) {
@@ -51,6 +62,7 @@ export function SearchBar({
         </svg>
       </div>
       <Input
+        ref={inputRef}
         type="text"
         placeholder={placeholder}
         value={value}
@@ -79,4 +91,4 @@ export function SearchBar({
       )}
     </div>
   );
-}
+});

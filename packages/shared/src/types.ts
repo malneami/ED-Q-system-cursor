@@ -43,7 +43,7 @@ export interface QueueEntry {
         updatedAt: string;
 }
 
-export type CallAction = 'call' | 'recall' | 'transfer' | 'complete' | 'noshow';
+export type CallAction = 'call' | 'recall' | 'call_again' | 'transfer' | 'complete' | 'noshow';
 
 export interface CallEvent {
         id: string;
@@ -62,6 +62,7 @@ export interface DisplayToken {
         roomCode?: string;
         roomCodeAr?: string;
         ctasLevel?: 1 | 2 | 3 | 4 | 5;
+        callCount?: number;
 }
 
 export interface DisplaySnapshot {

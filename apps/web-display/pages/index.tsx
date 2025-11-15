@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type DisplayToken = { token: string; zoneName?: string; roomCode?: string };
+type DisplayToken = { token: string; zoneName?: string; roomCode?: string; callCount?: number };
 type DisplaySnapshot = {
         waitingForTriage: string[];
         waitingByZone: Record<string, string[]>;

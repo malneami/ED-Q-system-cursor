@@ -80,6 +80,7 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 roomCode: t.currentRoom?.code || undefined,
                 roomCodeAr: t.currentRoom?.codeAr || undefined,
                 ctasLevel: (t.ctasLevel as 1 | 2 | 3 | 4 | 5 | undefined) || undefined,
+                callCount: t.callCount || undefined,
         }));
 
         return { waitingForTriage, waitingByZone, nextUpByZone, nowCalling };
@@ -544,6 +545,56 @@ app.post('/calls/:ticketId/recall', async (req, res) => {
         return res.json({ recalled: t, event: ev });
 });
 
+// Call Again - re-announce a called patient
+app.post('/tickets/:id/call-again', async (req, res) => {
+        const id = req.params.id;
+        const { actorUserId } = req.body ?? {};
+        
+        try {
+                const ticket = await prisma.ticket.findUnique({ 
+                        where: { id },
+                        include: { currentZone: true, currentRoom: true }
+                });
+                
+                if (!ticket) {
+                        return res.status(404).json({ error: 'ticket not found' });
+                }
+                
+                if (ticket.status !== 'called') {
+                        return res.status(400).json({ error: 'ticket is not in called state' });
+                }
+                
+                await prisma.ticket.update({
+                        where: { id },
+                        data: { callCount: { increment: 1 } },
+                });
+                
+                const updatedTicket = await prisma.ticket.findUnique({
+                        where: { id },
+                        include: { currentZone: true, currentRoom: true }
+                });
+                
+                await prisma.callEvent.create({
+                        data: {
+                                ticketId: id,
+                                zoneId: ticket.currentZoneId || undefined,
+                                roomId: ticket.currentRoomId || undefined,
+                                action: 'call_again',
+                                actorUserId: actorUserId || undefined,
+                        },
+                });
+                
+                await broadcastSnapshot();
+                
+                return res.json({ 
+                        ticket: updatedTicket, 
+                        callCount: updatedTicket?.callCount ?? 0
+                });
+        } catch (e: any) {
+                return res.status(400).json({ error: e?.message || 'call again failed' });
+        }
+});
+
 // Transfer
 app.post('/tickets/:id/transfer', async (req, res) => {
         const id = req.params.id;
@@ -614,8 +665,14 @@ app.get('/queues/:zoneId', async (req, res) => {
                 include: { ticket: true },
         });
         const ranked = rankQueueForZoneSync(waitingEntries);
-        const waitingQueue = ranked.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
-        const calledQueue = calledEntries.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
+        const waitingQueue = ranked.map((qe) => ({
+                queueEntry: qe,
+                ticket: { ...qe.ticket, callCount: qe.ticket.callCount || 0 }
+        }));
+        const calledQueue = calledEntries.map((qe) => ({
+                queueEntry: qe,
+                ticket: { ...qe.ticket, callCount: qe.ticket.callCount || 0 }
+        }));
         return res.json({ zone, queue: waitingQueue, calledPatients: calledQueue });
 });
 

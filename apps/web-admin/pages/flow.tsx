@@ -15,6 +15,7 @@ export default function FlowBoard() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedZone, setSelectedZone] = useState<string>('');
   const [queue, setQueue] = useState<Array<{ queueEntry: QueueEntry; ticket: Ticket }>>([]);
+  const [calledPatients, setCalledPatients] = useState<Array<{ queueEntry: QueueEntry; ticket: Ticket }>>([]);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [selectedRoom, setSelectedRoom] = useState<string>('');
@@ -33,6 +34,7 @@ export default function FlowBoard() {
     try {
       const data = await fetch(`${apiBase}/queues/${selectedZone}`).then((r) => r.json());
       setQueue(data?.queue || []);
+      setCalledPatients(data?.calledPatients || []);
     } catch (err) {
       console.error('Failed to fetch queue:', err);
     }
@@ -230,6 +232,31 @@ export default function FlowBoard() {
     return `ctas${ctas}` as any;
   };
 
+  async function handleCtasChange(ticketId: string, newCtas: number) {
+    setProcessing(`ctas-${ticketId}`);
+    setError('');
+    try {
+      const res = await fetch(`${apiBase}/tickets/${ticketId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ctasLevel: newCtas }),
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+
+      setStatus(`✅ CTAS updated to ${newCtas}`);
+      setTimeout(() => setStatus(''), 3000);
+      await fetchQueue();
+    } catch (err: any) {
+      setError(err.message || 'Failed to update CTAS');
+    } finally {
+      setProcessing('');
+    }
+  }
+
   const handleSelectAll = () => {
     if (selectedIds.size === queue.length) {
       setSelectedIds(new Set());
@@ -375,20 +402,22 @@ export default function FlowBoard() {
 
         {error && <ErrorMessage message={error} onRetry={() => setError('')} />}
 
-        <Card title={`Queue for ${zones.find(z => z.id === selectedZone)?.name || 'Selected Zone'}`}>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-              <span className="text-xs text-gray-600 dark:text-gray-400">
-                {isConnected ? 'Live Updates' : 'Disconnected'}
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+            <span className="text-xs text-gray-600 dark:text-gray-400">
+              {isConnected ? 'Live Updates' : 'Disconnected'}
+            </span>
+            {lastUpdated && (
+              <span className="text-xs text-gray-500 dark:text-gray-500">
+                • Updated {lastUpdated.toLocaleTimeString()}
               </span>
-              {lastUpdated && (
-                <span className="text-xs text-gray-500 dark:text-gray-500">
-                  • Updated {lastUpdated.toLocaleTimeString()}
-                </span>
-              )}
-            </div>
+            )}
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card title={`Waiting Queue (${queue.length})`} className="lg:col-span-2">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
@@ -442,9 +471,27 @@ export default function FlowBoard() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {row.ticket?.ctasLevel ? (
-                        <Badge variant={getCtasVariant(row.ticket.ctasLevel)}>
-                          CTAS {row.ticket.ctasLevel}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={row.ticket.ctasLevel}
+                            onChange={(e) => handleCtasChange(row.ticket.id, Number(e.target.value))}
+                            disabled={processing === `ctas-${row.ticket.id}`}
+                            className="text-sm px-2 py-1 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white font-medium"
+                            style={{ 
+                              backgroundColor: row.ticket.ctasLevel === 1 ? '#fee2e2' :
+                                              row.ticket.ctasLevel === 2 ? '#fef3c7' :
+                                              row.ticket.ctasLevel === 3 ? '#dbeafe' :
+                                              row.ticket.ctasLevel === 4 ? '#d1fae5' :
+                                              row.ticket.ctasLevel === 5 ? '#e5e7eb' : 'transparent'
+                            }}
+                          >
+                            <option value="1">CTAS 1</option>
+                            <option value="2">CTAS 2</option>
+                            <option value="3">CTAS 3</option>
+                            <option value="4">CTAS 4</option>
+                            <option value="5">CTAS 5</option>
+                          </select>
+                        </div>
                       ) : (
                         <span className="text-gray-400">—</span>
                       )}
@@ -527,7 +574,75 @@ export default function FlowBoard() {
             </table>
           </div>
         </Card>
+
+        <Card title={`Called Patients (${calledPatients.length})`} className="lg:col-span-1">
+          <div className="space-y-3">
+            {calledPatients.map((row, idx) => (
+              <div key={idx} className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-bold text-gray-900 dark:text-white">{row.ticket?.token}</span>
+                      {row.ticket?.manualPriorityBoost > 0 && (
+                        <Badge variant="warning" className="text-xs">🔥</Badge>
+                      )}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                      {row.ticket?.ctasLevel ? `CTAS ${row.ticket.ctasLevel}` : 'No CTAS'}
+                    </div>
+                  </div>
+                  <Badge variant="info">Called</Badge>
+                </div>
+                <div className="space-y-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => markComplete(row.ticket?.id)}
+                    className="w-full"
+                  >
+                    ✓ Complete
+                  </Button>
+                  <div className="flex gap-2">
+                    <select
+                      value={transferTo[row.ticket?.id] ?? ''}
+                      onChange={(e) => setTransferTo((m) => ({ ...m, [row.ticket?.id]: e.target.value }))}
+                      className="flex-1 text-sm px-2 py-1 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white"
+                    >
+                      <option value="">Transfer...</option>
+                      {zones.filter(z => z.id !== selectedZone).map((z) => (
+                        <option key={z.id} value={z.id}>{z.name}</option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => doTransfer(row.ticket?.id)}
+                      disabled={!transferTo[row.ticket?.id]}
+                    >
+                      Go
+                    </Button>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => markNoShow(row.ticket?.id)}
+                    className="w-full"
+                  >
+                    No-show
+                  </Button>
+                </div>
+              </div>
+            ))}
+            {calledPatients.length === 0 && (
+              <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                <span className="text-4xl mb-2 block">📞</span>
+                <p>No called patients</p>
+              </div>
+            )}
+          </div>
+        </Card>
       </div>
+    </div>
 
       {selectedIds.size > 0 && (
         <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-40 animate-slide-up">

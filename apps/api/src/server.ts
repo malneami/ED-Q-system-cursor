@@ -346,9 +346,14 @@ app.get('/queues/:zoneId', async (req, res) => {
                 where: { zoneId, status: 'waiting' },
                 include: { ticket: true },
         });
+        const calledEntries = await prisma.queueEntry.findMany({
+                where: { zoneId, status: 'called' },
+                include: { ticket: true },
+        });
         const ranked = rankQueueForZoneSync(waitingEntries);
-        const result = ranked.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
-        return res.json({ zone, queue: result });
+        const waitingQueue = ranked.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
+        const calledQueue = calledEntries.map((qe) => ({ queueEntry: qe, ticket: qe.ticket }));
+        return res.json({ zone, queue: waitingQueue, calledPatients: calledQueue });
 });
 
 // Drag-and-drop import (CSV/XLSX/PDF stub) -> bulk token creation

@@ -9,6 +9,17 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Redesigned Display Board with Improved Layout
+  - **Large NOW CALLING Section**: Moved to top with full-width prominence, 8xl token numbers (very large for visibility)
+  - **One-Time Announcements**: Voice/chime plays once per patient call (tracked via announcedTokensRef)
+  - **Manual Replay**: Each NOW CALLING card has 🔊 button to manually re-announce
+  - **Next Up Sidebar**: Right sidebar shows next 2-3 patients ready to be called (green theme)
+  - **Compact Waiting Queue**: Left section (70% width) with smaller tokens for space efficiency
+  - **Better Arabic TTS**: Slower speech rate (0.85) for clearer pronunciation, proper Arial font for Arabic text
+  - **Visual Hierarchy**: Blue for NOW CALLING, green for Next Up, purple for triage, CTAS color coding
+  - **Responsive Layout**: 3-column NOW CALLING on xl screens, 2 on md, 1 on mobile
+  - **User Experience**: More human-friendly design with better spacing, gradients, and visual clarity
+
 - **2024-11-15**: Added Arabic Language Support
   - **Database Schema**: Added `nameAr` field to Zone table and `codeAr` field to Room table (optional strings)
   - **Backend API**: All zone/room endpoints accept and return Arabic names in requests/responses

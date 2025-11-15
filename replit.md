@@ -9,6 +9,18 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Display Board Layout Optimization - Removed Zone Cards
+  - **Removed Zone Cards**: Eliminated all individual zone sections to reduce clutter and simplify display
+  - **Responsive Grid Layout**: Implemented 3:1 grid layout (75% NOW CALLING, 25% sidebar) that prevents overlap
+    - Large screens (xl+): Side-by-side layout with proper column spacing
+    - Small screens: Vertical stack (NOW CALLING on top, sidebar below)
+  - **Narrow Right Sidebar**: Compact 288px sidebar with three stacked sections:
+    - **Waiting for Triage** (Purple theme): Shows next patient prominently + up to 12 additional tokens
+    - **Recently Called** (Blue theme): Displays last 3 called patients with destination info
+    - **Next Up** (Green theme): Shows next 2-3 patients ready to be called
+  - **Recently Called History**: New feature tracking last 3 called patients via `recentlyCalledHistoryRef`
+  - **Layout Fix**: Replaced fixed positioning with CSS Grid to prevent sidebar overlap on any viewport size
+
 - **2024-11-15**: Fixed Display Board Stability and Single-Patient Focus
   - **Removed Auto-Refresh**: Eliminated automatic page reload feature that was causing disruptive "close/reopen" behavior
   - **SSE-Only Updates**: Display board now relies entirely on Server-Sent Events for smooth, real-time updates

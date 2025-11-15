@@ -29,6 +29,7 @@ export function Layout({ children, title, onSearchFocus }: LayoutProps) {
     { href: '/registration', label: 'Registration', icon: '📝' },
     { href: '/triage', label: 'Triage', icon: '⚕️' },
     { href: '/flow', label: 'Flow Board', icon: '📊' },
+    { href: '/settings', label: 'Settings', icon: '⚙️' },
   ];
 
   return (

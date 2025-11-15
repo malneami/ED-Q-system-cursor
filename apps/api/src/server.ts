@@ -113,7 +113,9 @@ function rankQueueForZoneSync(entries: Array<any>): Array<any> {
 
 // Routes
 app.get('/zones', async (_req, res) => {
-        const zones = await prisma.zone.findMany();
+        const zones = await prisma.zone.findMany({
+                include: { _count: { select: { rooms: true, queues: true } } }
+        });
         return res.json(zones);
 });
 app.get('/rooms', async (_req, res) => {
@@ -439,6 +441,203 @@ app.post('/import', upload.single('file'), async (req, res) => {
         }
         await broadcastSnapshot();
         return res.json({ created });
+});
+
+// Settings - Zones Management
+// TODO: Add authentication middleware to verify ADMIN role for all settings endpoints
+app.post('/zones', async (req, res) => {
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ error: 'Zone name is required' });
+        try {
+                const zone = await prisma.zone.create({ data: { name }, include: { _count: { select: { rooms: true, queues: true } } } });
+                return res.json(zone);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to create zone' });
+        }
+});
+
+app.patch('/zones/:id', async (req, res) => {
+        const { id } = req.params;
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ error: 'Zone name is required' });
+        try {
+                const zone = await prisma.zone.update({ where: { id }, data: { name } });
+                return res.json(zone);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to update zone' });
+        }
+});
+
+app.delete('/zones/:id', async (req, res) => {
+        const { id } = req.params;
+        try {
+                const roomCount = await prisma.room.count({ where: { zoneId: id } });
+                if (roomCount > 0) {
+                        return res.status(400).json({ error: 'Cannot delete zone with existing rooms. Delete rooms first.' });
+                }
+                const queueCount = await prisma.queueEntry.count({ where: { zoneId: id } });
+                if (queueCount > 0) {
+                        return res.status(400).json({ error: 'Cannot delete zone with active patients in queue.' });
+                }
+                await prisma.zone.delete({ where: { id } });
+                return res.json({ ok: true });
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to delete zone' });
+        }
+});
+
+app.get('/zones/:zoneId/rooms', async (req, res) => {
+        const { zoneId } = req.params;
+        try {
+                const rooms = await prisma.room.findMany({ where: { zoneId } });
+                return res.json(rooms);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to fetch rooms' });
+        }
+});
+
+// Settings - Rooms Management
+app.post('/rooms', async (req, res) => {
+        const { code, zoneId } = req.body;
+        if (!code || !zoneId) return res.status(400).json({ error: 'Room code and zone are required' });
+        try {
+                const room = await prisma.room.create({ data: { code, zoneId } });
+                return res.json(room);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to create room' });
+        }
+});
+
+app.patch('/rooms/:id', async (req, res) => {
+        const { id } = req.params;
+        const { code, zoneId } = req.body;
+        const data: any = {};
+        if (code) data.code = code;
+        if (zoneId) data.zoneId = zoneId;
+        try {
+                const room = await prisma.room.update({ where: { id }, data });
+                return res.json(room);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to update room' });
+        }
+});
+
+app.delete('/rooms/:id', async (req, res) => {
+        const { id } = req.params;
+        try {
+                const assignedTickets = await prisma.ticket.count({ where: { currentRoomId: id, status: { not: 'completed' } } });
+                if (assignedTickets > 0) {
+                        return res.status(400).json({ error: 'Cannot delete room with patients currently assigned to it.' });
+                }
+                await prisma.room.delete({ where: { id } });
+                return res.json({ ok: true });
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to delete room' });
+        }
+});
+
+// Settings - User Management
+app.get('/users', async (_req, res) => {
+        try {
+                const users = await prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
+                return res.json(users);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to fetch users' });
+        }
+});
+
+app.post('/users', async (req, res) => {
+        const { name, email, role } = req.body;
+        if (!name) return res.status(400).json({ error: 'User name is required' });
+        
+        const validRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
+        const userRole = role || 'NURSE';
+        if (!validRoles.includes(userRole)) {
+                return res.status(400).json({ error: 'Invalid role. Must be one of: ADMIN, DOCTOR, NURSE, RECEPTIONIST' });
+        }
+        
+        try {
+                const data: any = { name, role: userRole };
+                if (email) data.email = email;
+                const user = await prisma.user.create({ data });
+                return res.json(user);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to create user' });
+        }
+});
+
+app.patch('/users/:id', async (req, res) => {
+        const { id } = req.params;
+        const { name, email, role, active } = req.body;
+        
+        const validRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
+        if (role !== undefined && !validRoles.includes(role)) {
+                return res.status(400).json({ error: 'Invalid role. Must be one of: ADMIN, DOCTOR, NURSE, RECEPTIONIST' });
+        }
+        
+        const data: any = {};
+        if (name !== undefined) data.name = name;
+        if (email !== undefined) data.email = email;
+        if (role !== undefined) data.role = role;
+        if (active !== undefined) data.active = active;
+        try {
+                const user = await prisma.user.update({ where: { id }, data });
+                return res.json(user);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to update user' });
+        }
+});
+
+// Settings - System Settings
+app.get('/settings/system', async (_req, res) => {
+        try {
+                let settings = await prisma.systemSettings.findFirst();
+                if (!settings) {
+                        settings = await prisma.systemSettings.create({
+                                data: {
+                                        hospitalName: 'Emergency Department',
+                                        tokenPrefix: 'ED',
+                                        autoIncrementStart: 1,
+                                        displayRefreshRate: 5000,
+                                },
+                        });
+                }
+                return res.json(settings);
+        } catch (err: any) {
+                return res.status(400).json({ error: err.message || 'Failed to fetch system settings' });
+        }
+});
+
+app.patch('/settings/system', async (req, res) => {
+        try {
+                const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate } = req.body;
+                
+                const updateData: any = {};
+                if (hospitalName !== undefined && typeof hospitalName === 'string') updateData.hospitalName = hospitalName;
+                if (tokenPrefix !== undefined && typeof tokenPrefix === 'string') updateData.tokenPrefix = tokenPrefix;
+                if (autoIncrementStart !== undefined && typeof autoIncrementStart === 'number') updateData.autoIncrementStart = autoIncrementStart;
+                if (displayRefreshRate !== undefined && typeof displayRefreshRate === 'number') updateData.displayRefreshRate = displayRefreshRate;
+                
+                let settings = await prisma.systemSettings.findFirst();
+                if (!settings) {
+                        settings = await prisma.systemSettings.create({
+                                data: {
+                                        hospitalName: updateData.hospitalName || 'Emergency Department',
+                                        tokenPrefix: updateData.tokenPrefix || 'ED',
+                                        autoIncrementStart: updateData.autoIncrementStart || 1,
+                                        displayRefreshRate: updateData.displayRefreshRate || 5000,
+                                },
+                        });
+                } else {
+                        settings = await prisma.systemSettings.update({ 
+                                where: { id: settings.id }, 
+                                data: updateData 
+                        });
+                }
+                return res.json(settings);
+        } catch (err: any) {
+                return res.status(500).json({ error: err.message || 'Failed to update system settings' });
+        }
 });
 
 // SSE stream for public display

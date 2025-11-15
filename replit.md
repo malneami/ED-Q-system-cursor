@@ -9,6 +9,16 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Completed Settings Feature
+  - **Database Schema**: Added SystemSettings table for hospital-wide configuration, extended User table with role enum (ADMIN/DOCTOR/NURSE/RECEPTIONIST) and active status
+  - **Settings Page**: Three-tab interface (Zones & Rooms, System Settings, User Management) with modal forms for create/edit operations
+  - **API Endpoints**: Complete CRUD operations for zones, rooms, users, and system settings with input validation
+  - **Zones & Rooms Management**: Add/edit/delete zones and rooms with validation preventing deletion of zones with existing rooms or active patients
+  - **System Settings**: Configure hospital name, token prefix, auto-increment start, and display board refresh rate
+  - **User Management**: Create/edit users with role assignment and activate/deactivate functionality
+  - **Navigation**: Settings link added to header with ⚙️ icon
+  - **TODO**: Authentication middleware needed for production use (endpoints currently lack authorization)
+
 - **2024-11-15**: Completed Flow Board Workflow Enhancements
   - **Two-Column Layout**: Responsive grid layout with waiting queue (2/3 width) and called patients side list (1/3 width)
   - **Called Patients Side List**: Called patients remain visible in dedicated side panel until marked complete (not hidden after call)

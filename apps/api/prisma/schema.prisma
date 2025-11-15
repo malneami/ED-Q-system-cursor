@@ -75,10 +75,20 @@ model CallEvent {
   actorUserId String?
 }
 
+enum UserRole {
+  ADMIN
+  DOCTOR
+  NURSE
+  RECEPTIONIST
+}
+
 model User {
-  id   String @id @default(cuid())
-  name String
-  role String
+  id     String   @id @default(cuid())
+  name   String
+  email  String?  @unique
+  role   UserRole @default(NURSE)
+  active Boolean  @default(true)
+  createdAt DateTime @default(now())
   boostedTickets Ticket[] @relation("TicketPriorityBoosts")
 }
 
@@ -92,4 +102,12 @@ model AuditLog {
   at          DateTime @default(now())
 }
 
+model SystemSettings {
+  id                  String   @id @default(cuid())
+  hospitalName        String   @default("Emergency Department")
+  tokenPrefix         String   @default("ED")
+  autoIncrementStart  Int      @default(1)
+  displayRefreshRate  Int      @default(5000)
+  updatedAt           DateTime @updatedAt
+}
 

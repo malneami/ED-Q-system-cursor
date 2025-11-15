@@ -300,7 +300,6 @@ export default function DisplayBoard() {
 
   const totalWaiting = snapshot.waitingForTriage.length;
   const totalCalling = snapshot.nowCalling.length;
-  const mostRecentCall = snapshot.nowCalling.length > 0 ? snapshot.nowCalling[0] : null;
 
   const waitingTimeEstimates = useMemo(() => {
     const AVG_TIME_PER_PATIENT = 3;
@@ -399,15 +398,17 @@ export default function DisplayBoard() {
               <div className="bg-gradient-to-br from-blue-900/50 to-blue-800/40 rounded-2xl p-8 border-2 border-blue-600/50 shadow-2xl">
                 <div className="flex justify-between items-center mb-8">
                   <h2 className="text-5xl font-bold tracking-wide">NOW CALLING</h2>
+                  <span className="text-3xl font-bold bg-blue-600 px-6 py-2 rounded-full">{totalCalling}</span>
                 </div>
-                {mostRecentCall ? (
-                  <div className="max-w-4xl mx-auto">
-                    {(() => {
-                      const ctasColors = getCtasColors(mostRecentCall.ctasLevel);
-                      const isRecent = isRecentlyCalled(mostRecentCall.token);
+                {snapshot.nowCalling.length > 0 ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {snapshot.nowCalling.map((calledPatient) => {
+                      const ctasColors = getCtasColors(calledPatient.ctasLevel);
+                      const isRecent = isRecentlyCalled(calledPatient.token);
                       return (
                         <div
-                          className={`relative flex flex-col gap-6 p-12 rounded-3xl transition-all duration-300 border-4 ${
+                          key={calledPatient.token}
+                          className={`relative flex flex-col gap-4 p-8 rounded-2xl transition-all duration-300 border-4 ${
                             isRecent
                               ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl`
                               : `${ctasColors.bgMuted} ${ctasColors.border}`
@@ -415,46 +416,46 @@ export default function DisplayBoard() {
                           style={isRecent ? { animation: 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) 3' } : {}}
                         >
                           <div className="flex items-start justify-between">
-                            <div className={`text-9xl font-black tracking-wider ${ctasColors.text}`}>
-                              {mostRecentCall.token}
+                            <div className={`text-7xl font-black tracking-wider ${ctasColors.text}`}>
+                              {calledPatient.token}
                             </div>
-                            {mostRecentCall.ctasLevel && (
-                              <div className={`${ctasColors.badge} text-white text-2xl font-bold px-6 py-3 rounded-2xl shadow-lg`}>
-                                CTAS {mostRecentCall.ctasLevel}
+                            {calledPatient.ctasLevel && (
+                              <div className={`${ctasColors.badge} text-white text-xl font-bold px-4 py-2 rounded-xl shadow-lg`}>
+                                CTAS {calledPatient.ctasLevel}
                               </div>
                             )}
                           </div>
-                          <div className="border-t-2 border-white/20 pt-6">
-                            <div className="text-sm text-gray-300 uppercase tracking-wider mb-3 font-semibold">Destination</div>
-                            <div className="text-5xl font-bold leading-tight">
-                              {mostRecentCall.zoneName ?? '—'}
-                              {mostRecentCall.zoneNameAr && (
-                                <span className="block text-4xl text-gray-200 font-semibold mt-3 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
-                                  {mostRecentCall.zoneNameAr}
+                          <div className="border-t-2 border-white/20 pt-4">
+                            <div className="text-xs text-gray-300 uppercase tracking-wider mb-2 font-semibold">Destination</div>
+                            <div className="text-3xl font-bold leading-tight">
+                              {calledPatient.zoneName ?? '—'}
+                              {calledPatient.zoneNameAr && (
+                                <span className="block text-2xl text-gray-200 font-semibold mt-2 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
+                                  {calledPatient.zoneNameAr}
                                 </span>
                               )}
                             </div>
-                            {(mostRecentCall.roomCode || mostRecentCall.roomCodeAr) && (
-                              <div className="text-4xl font-semibold text-blue-200 mt-4">
-                                {mostRecentCall.roomCode && `Room ${mostRecentCall.roomCode}`}
-                                {mostRecentCall.roomCodeAr && (
-                                  <span className="block text-3xl mt-2 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
-                                    غرفة {mostRecentCall.roomCodeAr}
+                            {(calledPatient.roomCode || calledPatient.roomCodeAr) && (
+                              <div className="text-2xl font-semibold text-blue-200 mt-3">
+                                {calledPatient.roomCode && `Room ${calledPatient.roomCode}`}
+                                {calledPatient.roomCodeAr && (
+                                  <span className="block text-xl mt-1 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
+                                    غرفة {calledPatient.roomCodeAr}
                                   </span>
                                 )}
                               </div>
                             )}
                           </div>
                           <button
-                            onClick={() => manualReplay(mostRecentCall)}
-                            className="absolute top-4 right-4 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
+                            onClick={() => manualReplay(calledPatient)}
+                            className="absolute top-3 right-3 p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
                             title="Replay announcement"
                           >
-                            <span className="text-2xl">🔊</span>
+                            <span className="text-xl">🔊</span>
                           </button>
                         </div>
                       );
-                    })()}
+                    })}
                   </div>
                 ) : (
                   <div className="text-gray-500 text-3xl text-center py-16">No active calls</div>

@@ -25,6 +25,7 @@ export default function DisplayBoard() {
     nowCalling: [],
   });
   const [systemSettings, setSystemSettings] = useState<SystemSettings | null>(null);
+  const [connected, setConnected] = useState<boolean>(false);
   const prevCalledRef = useRef<Set<string>>(new Set());
   const recentCalledTsRef = useRef<Record<string, number>>({});
   const [, forceTick] = useState(0);
@@ -49,8 +50,13 @@ export default function DisplayBoard() {
 
   useEffect(() => {
     const es = new EventSource(process.env.NEXT_PUBLIC_API_STREAM_URL || 'http://localhost:3000/display/stream');
+    
+    es.onopen = () => setConnected(true);
+    es.onerror = () => setConnected(false);
+    
     es.onmessage = (e) => {
       try {
+        setConnected(true);
         if (lastPayloadRef.current === e.data) return;
         lastPayloadRef.current = e.data;
         const data: DisplaySnapshot = JSON.parse(e.data);
@@ -160,97 +166,132 @@ export default function DisplayBoard() {
     } catch {}
   }
 
+  const totalWaiting = snapshot.waitingForTriage.length;
+  const totalCalling = snapshot.nowCalling.length;
+
   return (
     <Layout title="📺 Display Board">
-      <div className="bg-gray-900 text-white rounded-lg -m-8 min-h-screen">
-        <header className="p-6 border-b border-gray-700 flex justify-between items-center">
-          <h1 className="text-2xl font-bold">
-            {systemSettings?.hospitalName || 'Emergency Department'} – Queue Board
-          </h1>
-          <div className="flex items-center gap-3">
-            <div className="text-gray-400 text-sm">Tokens only – No PHI</div>
-            <div className="text-gray-300 font-mono">{clock}</div>
+      <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white rounded-lg -m-8 min-h-screen">
+        <header className="p-8 border-b-2 border-gray-700 flex justify-between items-center bg-gray-900/50 backdrop-blur">
+          <div>
+            <h1 className="text-4xl font-bold mb-1">
+              {systemSettings?.hospitalName || 'Emergency Department'}
+            </h1>
+            <p className="text-gray-400 text-lg">Queue Display Board</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 px-4 py-2 bg-gray-800 rounded-lg">
+              <div className={`w-3 h-3 rounded-full ${connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
+              <span className="text-sm font-medium">{connected ? 'Live' : 'Disconnected'}</span>
+            </div>
+            <div className="text-gray-300 font-mono text-2xl font-bold">{clock}</div>
+            <div className="text-gray-400 text-sm">No PHI</div>
             <Button
               size="sm"
               variant={soundOn ? 'primary' : 'secondary'}
               onClick={() => setSoundOn((v) => !v)}
             >
-              Sound {soundOn ? 'On' : 'Off'}
+              🔊 {soundOn ? 'On' : 'Off'}
             </Button>
             <Button size="sm" variant="secondary" onClick={toggleFullscreen}>
-              Fullscreen
+              ⛶ Fullscreen
             </Button>
           </div>
         </header>
-        <main className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <section className="bg-gray-800 rounded-lg p-4">
-            <h2 className="text-xl font-semibold mb-4">Waiting for triage</h2>
-            <div className="flex flex-wrap gap-2">
+        
+        <main className="p-8 grid grid-cols-1 xl:grid-cols-4 gap-8">
+          <section className="xl:col-span-1 bg-gradient-to-br from-purple-900/30 to-purple-800/20 rounded-2xl p-6 border-2 border-purple-700/30 shadow-xl">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-3xl font-bold">Waiting</h2>
+              <span className="text-2xl font-bold bg-purple-600 px-4 py-2 rounded-full">{totalWaiting}</span>
+            </div>
+            <p className="text-gray-400 text-sm mb-4">For Triage</p>
+            <div className="flex flex-wrap gap-3">
               {snapshot.waitingForTriage.slice(0, 60).map((t) => (
-                <Token key={t} value={t} />
+                <Token key={t} value={t} size="medium" />
               ))}
               {snapshot.waitingForTriage.length === 0 && (
-                <div className="text-gray-500">No tokens waiting</div>
+                <div className="text-gray-500 text-xl">No tokens waiting</div>
               )}
             </div>
           </section>
-          <section className="lg:col-span-2 flex flex-col gap-6">
-            <div className="bg-gray-800 rounded-lg p-4">
-              <h2 className="text-xl font-semibold mb-4">Now calling</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+          <section className="xl:col-span-3 flex flex-col gap-8">
+            <div className="bg-gradient-to-br from-blue-900/40 to-blue-800/30 rounded-2xl p-8 border-2 border-blue-600/40 shadow-2xl">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-4xl font-bold">NOW CALLING</h2>
+                <span className="text-3xl font-bold bg-blue-600 px-5 py-3 rounded-full">{totalCalling}</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {snapshot.nowCalling.map((c, idx) => (
                   <div
                     key={c.token + idx}
-                    className={`flex items-center gap-3 p-3 rounded-lg transition-all ${
+                    className={`flex flex-col gap-3 p-6 rounded-xl transition-all duration-300 ${
                       isRecentlyCalled(c.token)
-                        ? 'bg-blue-900 ring-2 ring-blue-500'
-                        : 'bg-gray-700'
+                        ? 'bg-blue-600 ring-4 ring-blue-400 shadow-2xl animate-pulse'
+                        : 'bg-gray-800/60'
                     }`}
                   >
-                    <div className="text-3xl font-bold">{c.token}</div>
-                    <div>
-                      <div className="text-xs text-gray-400">Destination</div>
-                      <div className="text-lg font-semibold">
-                        {c.zoneName} {c.roomCode ? `– ${c.roomCode}` : ''}
+                    <div className="text-6xl font-black tracking-wider">{c.token}</div>
+                    <div className="border-t-2 border-gray-600 pt-3">
+                      <div className="text-sm text-gray-400 uppercase tracking-wide mb-1">Destination</div>
+                      <div className="text-3xl font-bold">
+                        {c.zoneName}
                       </div>
+                      {c.roomCode && (
+                        <div className="text-2xl font-semibold text-blue-300">
+                          Room {c.roomCode}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
                 {snapshot.nowCalling.length === 0 && (
-                  <div className="text-gray-500">No active calls</div>
+                  <div className="col-span-2 text-gray-500 text-2xl text-center py-12">No active calls</div>
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {zones.map((z) => (
-                <div key={z} className="bg-gray-800 rounded-lg p-4">
-                  <h3 className="text-lg font-semibold mb-3">{z}</h3>
-                  <div className="flex gap-4">
-                    <div className="flex-1">
-                      <div className="text-sm text-gray-400 mb-2">Waiting</div>
-                      <div className="flex flex-wrap gap-2">
-                        {(snapshot.waitingByZone[z] || []).slice(0, 30).map((t) => (
-                          <Token key={z + t} value={t} small />
-                        ))}
-                        {(snapshot.waitingByZone[z] || []).length === 0 && (
-                          <div className="text-gray-500">—</div>
-                        )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {zones.map((z) => {
+                const waitingCount = (snapshot.waitingByZone[z] || []).length;
+                const nextUpCount = (snapshot.nextUpByZone[z] || []).length;
+                return (
+                  <div key={z} className="bg-gray-800/60 rounded-xl p-5 border-2 border-gray-700/50 hover:border-gray-600/70 transition-all shadow-lg">
+                    <h3 className="text-2xl font-bold mb-4 text-blue-300">{z}</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex justify-between items-center mb-2">
+                          <span className="text-sm text-gray-400 uppercase tracking-wide">Waiting</span>
+                          <span className="text-lg font-bold bg-gray-700 px-3 py-1 rounded-full">{waitingCount}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 min-h-[3rem]">
+                          {(snapshot.waitingByZone[z] || []).slice(0, 30).map((t) => (
+                            <Token key={z + t} value={t} size="small" />
+                          ))}
+                          {waitingCount === 0 && (
+                            <div className="text-gray-600 text-lg">—</div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-sm text-gray-400 mb-2">Next up</div>
-                      <div className="flex flex-wrap gap-2">
-                        {(snapshot.nextUpByZone[z] || []).map((t) => (
-                          <Token key={z + 'next' + t} value={t} highlight small />
-                        ))}
-                        {(snapshot.nextUpByZone[z] || []).length === 0 && (
-                          <div className="text-gray-500">—</div>
-                        )}
+                      <div>
+                        <div className="flex justify-between items-center mb-2">
+                          <span className="text-sm text-gray-400 uppercase tracking-wide">Next Up</span>
+                          <span className="text-lg font-bold bg-blue-600 px-3 py-1 rounded-full">{nextUpCount}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 min-h-[3rem]">
+                          {(snapshot.nextUpByZone[z] || []).map((t) => (
+                            <Token key={z + 'next' + t} value={t} highlight size="small" />
+                          ))}
+                          {nextUpCount === 0 && (
+                            <div className="text-gray-600 text-lg">—</div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </main>
@@ -259,12 +300,30 @@ export default function DisplayBoard() {
   );
 }
 
-function Token({ value, small, highlight }: { value: string; small?: boolean; highlight?: boolean }) {
+function Token({ 
+  value, 
+  size = 'medium', 
+  highlight = false 
+}: { 
+  value: string; 
+  size?: 'small' | 'medium' | 'large';
+  highlight?: boolean;
+}) {
+  const sizeClasses = {
+    small: 'px-3 py-1.5 text-lg',
+    medium: 'px-4 py-2 text-2xl',
+    large: 'px-6 py-3 text-4xl',
+  };
+
   return (
     <div
-      className={`rounded-lg font-bold tracking-wide ${
-        small ? 'px-2 py-1 text-sm' : 'px-4 py-2 text-lg'
-      } ${highlight ? 'bg-blue-600' : 'bg-gray-700'}`}
+      className={`rounded-xl font-black tracking-wider shadow-lg transition-all hover:scale-105 ${
+        sizeClasses[size]
+      } ${
+        highlight 
+          ? 'bg-gradient-to-br from-blue-600 to-blue-700 ring-2 ring-blue-400' 
+          : 'bg-gradient-to-br from-gray-700 to-gray-800'
+      }`}
     >
       {value}
     </div>

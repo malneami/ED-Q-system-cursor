@@ -9,12 +9,20 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
-- **2024-11-15**: Merged Display Board into Admin Portal
+- **2024-11-15**: Merged Display Board into Admin Portal with Professional Redesign
   - **Unified Portal**: Display board now integrated as `/display` page within admin app (port 5000)
   - **Navigation**: Added "Display Board" link (📺 icon) to admin navigation menu
+  - **Professional UI Redesign**: 
+    - **Large Typography**: Token numbers 3-4x larger (text-6xl), destinations (text-3xl), headers (text-4xl) for across-room visibility
+    - **Visual Hierarchy**: Gradient backgrounds, prominent section headers, clear borders and shadows
+    - **Patient Count Badges**: Real-time count badges on all sections (Waiting, Now Calling, zones)
+    - **Connection Status**: Live/Disconnected indicator with animated green/red dot
+    - **Enhanced Now Calling**: Larger cards with pulse animation for newly called patients, 6xl token numbers
+    - **Zone Cards**: Improved spacing, larger headings (text-2xl), separate waiting/next-up counts
+    - **Color Coding**: Purple theme for triage waiting, blue theme for active calls, gradient backgrounds
+    - **Smooth Animations**: Pulse effect on new calls, hover effects, fade transitions
   - **All Features Preserved**: SSE real-time updates, fullscreen mode, sound controls, clock, hospital name from settings
   - **Simplified Architecture**: Removed separate web-display workflow - everything accessible from single admin portal
-  - **Responsive Design**: Display board uses Tailwind CSS for consistent theming with rest of admin app
 
 - **2024-11-15**: Completed Settings Feature
   - **Database Schema**: Added SystemSettings table for hospital-wide configuration, extended User table with role enum (ADMIN/DOCTOR/NURSE/RECEPTIONIST) and active status

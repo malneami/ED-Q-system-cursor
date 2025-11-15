@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/Button';
 
-type DisplayToken = { token: string; zoneName?: string; roomCode?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5 };
+type DisplayToken = { token: string; zoneName?: string; zoneNameAr?: string; roomCode?: string; roomCodeAr?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5 };
 type DisplaySnapshot = {
   waitingForTriage: string[];
   waitingByZone: Record<string, string[]>;
@@ -31,7 +31,7 @@ export default function DisplayBoard() {
   const [, forceTick] = useState(0);
   const lastPayloadRef = useRef<string>('');
   const [clock, setClock] = useState<string>('');
-  const [soundOn, setSoundOn] = useState<boolean>(true);
+  const [soundMode, setSoundMode] = useState<'chime' | 'arabic' | 'both'>('both');
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -72,7 +72,7 @@ export default function DisplayBoard() {
           for (const tok of newlyCalled) {
             recentCalledTsRef.current[tok] = now;
           }
-          if (soundOn) playChime();
+          handleNewCall(data.nowCalling.filter(c => newlyCalled.includes(c.token)));
           forceTick((v) => v + 1);
         }
         setSnapshot(data);
@@ -82,20 +82,22 @@ export default function DisplayBoard() {
     return () => {
       es.close();
     };
-  }, [soundOn]);
+  }, [soundMode]);
 
   useEffect(() => {
     try {
-      const persisted = localStorage.getItem('display.soundOn');
-      if (persisted != null) setSoundOn(persisted === 'true');
+      const persisted = localStorage.getItem('display.soundMode');
+      if (persisted && ['chime', 'arabic', 'both'].includes(persisted)) {
+        setSoundMode(persisted as 'chime' | 'arabic' | 'both');
+      }
     } catch {}
   }, []);
 
   useEffect(() => {
     try {
-      localStorage.setItem('display.soundOn', String(soundOn));
+      localStorage.setItem('display.soundMode', soundMode);
     } catch {}
-  }, [soundOn]);
+  }, [soundMode]);
 
   useEffect(() => {
     const i = setInterval(() => {
@@ -126,6 +128,15 @@ export default function DisplayBoard() {
     return Array.from(set.values()).sort();
   }, [snapshot]);
 
+  function handleNewCall(calledTokens: DisplayToken[]) {
+    if (soundMode === 'chime' || soundMode === 'both') {
+      playChime();
+    }
+    if (soundMode === 'arabic' || soundMode === 'both') {
+      calledTokens.forEach(token => speakArabic(token));
+    }
+  }
+
   function playChime() {
     try {
       const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
@@ -146,6 +157,29 @@ export default function DisplayBoard() {
       setTimeout(() => {
         try { ctx.close(); } catch { }
       }, 800);
+    } catch {
+    }
+  }
+
+  function speakArabic(token: DisplayToken) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      
+      const zoneName = token.zoneNameAr || token.zoneName || '';
+      const roomCode = token.roomCodeAr || token.roomCode || '';
+      const text = `المريض رقم ${token.token} إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+      
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ar-SA';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+      
+      const voices = speechSynthesis.getVoices();
+      const arabicVoice = voices.find(v => v.lang.startsWith('ar'));
+      if (arabicVoice) utterance.voice = arabicVoice;
+      
+      speechSynthesis.speak(utterance);
     } catch {
     }
   }
@@ -239,13 +273,15 @@ export default function DisplayBoard() {
             </div>
             <div className="text-gray-300 font-mono text-2xl font-bold">{clock}</div>
             <div className="text-gray-400 text-sm">No PHI</div>
-            <Button
-              size="sm"
-              variant={soundOn ? 'primary' : 'secondary'}
-              onClick={() => setSoundOn((v) => !v)}
+            <select
+              value={soundMode}
+              onChange={(e) => setSoundMode(e.target.value as 'chime' | 'arabic' | 'both')}
+              className="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              🔊 {soundOn ? 'On' : 'Off'}
-            </Button>
+              <option value="chime">🔔 Chime</option>
+              <option value="arabic">🗣️ Arabic</option>
+              <option value="both">🔔🗣️ Both</option>
+            </select>
             <Button size="sm" variant="secondary" onClick={toggleFullscreen}>
               ⛶ Fullscreen
             </Button>
@@ -301,10 +337,20 @@ export default function DisplayBoard() {
                         <div className="text-sm text-gray-400 uppercase tracking-wide mb-1">Destination</div>
                         <div className="text-3xl font-bold">
                           {c.zoneName ?? '—'}
+                          {c.zoneNameAr && (
+                            <span className="block text-2xl text-gray-300 font-semibold mt-1" dir="rtl">
+                              {c.zoneNameAr}
+                            </span>
+                          )}
                         </div>
-                        {c.roomCode && (
-                          <div className="text-2xl font-semibold text-blue-300">
-                            Room {c.roomCode}
+                        {(c.roomCode || c.roomCodeAr) && (
+                          <div className="text-2xl font-semibold text-blue-300 mt-2">
+                            {c.roomCode && `Room ${c.roomCode}`}
+                            {c.roomCodeAr && (
+                              <span className="block text-xl mt-1" dir="rtl">
+                                {c.roomCodeAr}
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>

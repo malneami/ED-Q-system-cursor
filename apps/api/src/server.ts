@@ -117,12 +117,24 @@ function rankQueueForZoneSync(entries: Array<any>): Array<any> {
 // Routes
 app.get('/zones', async (_req, res) => {
         const zones = await prisma.zone.findMany({
-                include: { _count: { select: { rooms: true, queues: true } } }
+                select: {
+                        id: true,
+                        name: true,
+                        nameAr: true,
+                        _count: { select: { rooms: true, queues: true } }
+                }
         });
         return res.json(zones);
 });
 app.get('/rooms', async (_req, res) => {
-        const rooms = await prisma.room.findMany();
+        const rooms = await prisma.room.findMany({
+                select: {
+                        id: true,
+                        code: true,
+                        codeAr: true,
+                        zoneId: true
+                }
+        });
         return res.json(rooms);
 });
 
@@ -494,7 +506,15 @@ app.delete('/zones/:id', async (req, res) => {
 app.get('/zones/:zoneId/rooms', async (req, res) => {
         const { zoneId } = req.params;
         try {
-                const rooms = await prisma.room.findMany({ where: { zoneId } });
+                const rooms = await prisma.room.findMany({
+                        where: { zoneId },
+                        select: {
+                                id: true,
+                                code: true,
+                                codeAr: true,
+                                zoneId: true
+                        }
+                });
                 return res.json(rooms);
         } catch (err: any) {
                 return res.status(400).json({ error: err.message || 'Failed to fetch rooms' });

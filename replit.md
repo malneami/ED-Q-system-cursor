@@ -9,6 +9,22 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Added Arabic Language Support
+  - **Database Schema**: Added `nameAr` field to Zone table and `codeAr` field to Room table (optional strings)
+  - **Backend API**: All zone/room endpoints accept and return Arabic names in requests/responses
+  - **Display Stream**: nowCalling includes `zoneNameAr` and `roomCodeAr` for bilingual display and TTS
+  - **Settings Page**: 
+    - Added Arabic name input fields for zones and rooms with RTL text support (`dir="rtl"`, right-aligned)
+    - Arabic placeholders in Arabic language (e.g., "مثال: الفرز، الحالات الحادة")
+    - All CRUD operations persist Arabic data correctly
+  - **Display Board**:
+    - Bilingual display shows Arabic names below English names with proper RTL formatting
+    - Arabic TTS using Web Speech API: announces "المريض رقم [token] إلى [zone] غرفة [room]"
+    - Sound mode selector: Chime only / Arabic voice only / Both (persisted in localStorage)
+    - TTS prefers Arabic names, falls back to English if Arabic not available
+  - **User Workflow**: Staff can enter Arabic names in Settings → Display board automatically shows and announces bilingual names
+
+## Recent Changes
 - **2024-11-15**: Merged Display Board into Admin Portal with Professional Redesign
   - **Unified Portal**: Display board now integrated as `/display` page within admin app (port 5000)
   - **Navigation**: Added "Display Board" link (📺 icon) to admin navigation menu

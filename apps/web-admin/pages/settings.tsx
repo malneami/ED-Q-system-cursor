@@ -10,12 +10,14 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 type Zone = {
   id: string;
   name: string;
+  nameAr?: string;
   _count?: { rooms: number; queues: number };
 };
 
 type Room = {
   id: string;
   code: string;
+  codeAr?: string;
   zoneId: string;
 };
 
@@ -57,7 +59,9 @@ export default function Settings() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
   const [zoneName, setZoneName] = useState('');
+  const [zoneNameAr, setZoneNameAr] = useState('');
   const [roomCode, setRoomCode] = useState('');
+  const [roomCodeAr, setRoomCodeAr] = useState('');
   const [roomZoneId, setRoomZoneId] = useState('');
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
@@ -139,7 +143,7 @@ export default function Settings() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: zoneName }),
+        body: JSON.stringify({ name: zoneName, nameAr: zoneNameAr || undefined }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -149,6 +153,7 @@ export default function Settings() {
       setTimeout(() => setStatus(''), 3000);
       setShowZoneModal(false);
       setZoneName('');
+      setZoneNameAr('');
       setEditingZone(null);
       fetchZones();
     } catch (err: any) {
@@ -196,7 +201,7 @@ export default function Settings() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: roomCode, zoneId }),
+        body: JSON.stringify({ code: roomCode, codeAr: roomCodeAr || undefined, zoneId }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -206,6 +211,7 @@ export default function Settings() {
       setTimeout(() => setStatus(''), 3000);
       setShowRoomModal(false);
       setRoomCode('');
+      setRoomCodeAr('');
       setRoomZoneId('');
       setEditingRoom(null);
       fetchRooms(zoneId);
@@ -319,12 +325,14 @@ export default function Settings() {
   function openZoneModal(zone?: Zone) {
     setEditingZone(zone || null);
     setZoneName(zone?.name || '');
+    setZoneNameAr(zone?.nameAr || '');
     setShowZoneModal(true);
   }
 
   function openRoomModal(room?: Room) {
     setEditingRoom(room || null);
     setRoomCode(room?.code || '');
+    setRoomCodeAr(room?.codeAr || '');
     setRoomZoneId(room?.zoneId || selectedZone);
     setShowRoomModal(true);
   }
@@ -657,12 +665,24 @@ export default function Settings() {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Zone Name
+                  Zone Name (English)
                 </label>
                 <Input
                   value={zoneName}
                   onChange={(e) => setZoneName(e.target.value)}
                   placeholder="e.g., Triage, Acute, Resuscitation"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Zone Name (Arabic) - Optional
+                </label>
+                <Input
+                  value={zoneNameAr}
+                  onChange={(e) => setZoneNameAr(e.target.value)}
+                  placeholder="مثال: الفرز، الحالات الحادة، الإنعاش"
+                  dir="rtl"
+                  style={{ textAlign: 'right' }}
                 />
               </div>
               <div className="flex justify-end space-x-2">
@@ -671,6 +691,7 @@ export default function Settings() {
                   onClick={() => {
                     setShowZoneModal(false);
                     setZoneName('');
+                    setZoneNameAr('');
                     setEditingZone(null);
                   }}
                 >
@@ -694,12 +715,24 @@ export default function Settings() {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Room Code
+                  Room Code (English)
                 </label>
                 <Input
                   value={roomCode}
                   onChange={(e) => setRoomCode(e.target.value)}
                   placeholder="e.g., Room 1, Bed A"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Room Code (Arabic) - Optional
+                </label>
+                <Input
+                  value={roomCodeAr}
+                  onChange={(e) => setRoomCodeAr(e.target.value)}
+                  placeholder="مثال: غرفة ١، سرير أ"
+                  dir="rtl"
+                  style={{ textAlign: 'right' }}
                 />
               </div>
               {!editingRoom && (
@@ -727,6 +760,7 @@ export default function Settings() {
                   onClick={() => {
                     setShowRoomModal(false);
                     setRoomCode('');
+                    setRoomCodeAr('');
                     setRoomZoneId('');
                     setEditingRoom(null);
                   }}

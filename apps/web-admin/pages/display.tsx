@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/Button';
 
-type DisplayToken = { token: string; zoneName?: string; roomCode?: string };
+type DisplayToken = { token: string; zoneName?: string; roomCode?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5 };
 type DisplaySnapshot = {
   waitingForTriage: string[];
   waitingByZone: Record<string, string[]>;
@@ -166,6 +166,59 @@ export default function DisplayBoard() {
     } catch {}
   }
 
+  function getCtasColors(ctas?: 1 | 2 | 3 | 4 | 5) {
+    switch (ctas) {
+      case 1:
+        return {
+          bg: 'bg-red-600',
+          bgMuted: 'bg-red-900/40',
+          border: 'border-red-600/50',
+          ring: 'ring-red-400',
+          badge: 'bg-red-700',
+        };
+      case 2:
+        return {
+          bg: 'bg-orange-600',
+          bgMuted: 'bg-orange-900/40',
+          border: 'border-orange-600/50',
+          ring: 'ring-orange-400',
+          badge: 'bg-orange-700',
+        };
+      case 3:
+        return {
+          bg: 'bg-yellow-600',
+          bgMuted: 'bg-yellow-900/40',
+          border: 'border-yellow-600/50',
+          ring: 'ring-yellow-400',
+          badge: 'bg-yellow-700',
+        };
+      case 4:
+        return {
+          bg: 'bg-green-600',
+          bgMuted: 'bg-green-900/40',
+          border: 'border-green-600/50',
+          ring: 'ring-green-400',
+          badge: 'bg-green-700',
+        };
+      case 5:
+        return {
+          bg: 'bg-blue-600',
+          bgMuted: 'bg-blue-900/40',
+          border: 'border-blue-600/50',
+          ring: 'ring-blue-400',
+          badge: 'bg-blue-700',
+        };
+      default:
+        return {
+          bg: 'bg-gray-600',
+          bgMuted: 'bg-gray-800/60',
+          border: 'border-gray-700',
+          ring: 'ring-gray-400',
+          badge: 'bg-gray-700',
+        };
+    }
+  }
+
   const totalWaiting = snapshot.waitingForTriage.length;
   const totalCalling = snapshot.nowCalling.length;
 
@@ -223,29 +276,39 @@ export default function DisplayBoard() {
                 <span className="text-3xl font-bold bg-blue-600 px-5 py-3 rounded-full">{totalCalling}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {snapshot.nowCalling.map((c, idx) => (
-                  <div
-                    key={c.token + idx}
-                    className={`flex flex-col gap-3 p-6 rounded-xl transition-all duration-300 ${
-                      isRecentlyCalled(c.token)
-                        ? 'bg-blue-600 ring-4 ring-blue-400 shadow-2xl animate-pulse'
-                        : 'bg-gray-800/60'
-                    }`}
-                  >
-                    <div className="text-6xl font-black tracking-wider">{c.token}</div>
-                    <div className="border-t-2 border-gray-600 pt-3">
-                      <div className="text-sm text-gray-400 uppercase tracking-wide mb-1">Destination</div>
-                      <div className="text-3xl font-bold">
-                        {c.zoneName}
+                {snapshot.nowCalling.map((c, idx) => {
+                  const ctasColors = getCtasColors(c.ctasLevel);
+                  return (
+                    <div
+                      key={c.token + idx}
+                      className={`flex flex-col gap-3 p-6 rounded-xl transition-all duration-300 border-4 ${
+                        isRecentlyCalled(c.token)
+                          ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl animate-pulse`
+                          : `${ctasColors.bgMuted} ${ctasColors.border}`
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="text-6xl font-black tracking-wider">{c.token}</div>
+                        {c.ctasLevel && (
+                          <div className={`${ctasColors.badge} text-white text-2xl font-bold px-4 py-2 rounded-full`}>
+                            CTAS {c.ctasLevel}
+                          </div>
+                        )}
                       </div>
-                      {c.roomCode && (
-                        <div className="text-2xl font-semibold text-blue-300">
-                          Room {c.roomCode}
+                      <div className="border-t-2 border-gray-600 pt-3">
+                        <div className="text-sm text-gray-400 uppercase tracking-wide mb-1">Destination</div>
+                        <div className="text-3xl font-bold">
+                          {c.zoneName}
                         </div>
-                      )}
+                        {c.roomCode && (
+                          <div className="text-2xl font-semibold text-blue-300">
+                            Room {c.roomCode}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {snapshot.nowCalling.length === 0 && (
                   <div className="col-span-2 text-gray-500 text-2xl text-center py-12">No active calls</div>
                 )}

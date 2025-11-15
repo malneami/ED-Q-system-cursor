@@ -198,6 +198,37 @@ export default function Triage() {
     }
   };
 
+  async function callNext() {
+    const triageZone = zones.find((z) => z.name.toLowerCase().includes('triage'));
+    const targetZone = triageZone || zones[0];
+    
+    if (!targetZone) {
+      setError('No zones available. Please create a zone in Settings.');
+      return;
+    }
+
+    setProcessing('call-next');
+    setError('');
+    
+    try {
+      const res = await fetch(`${apiBase}/queues/${targetZone.id}/call-next`, { 
+        method: 'POST' 
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+      
+      setStatus(`✅ Patient called to ${targetZone.name}`);
+      setTimeout(() => setStatus(''), 3000);
+    } catch (err: any) {
+      setError(err.message || 'Call failed');
+    } finally {
+      setProcessing('');
+    }
+  }
+
   const isAllSelected = filteredPretriage.length > 0 && selectedIds.size === filteredPretriage.length;
   const isSomeSelected = selectedIds.size > 0 && selectedIds.size < filteredPretriage.length;
 
@@ -225,8 +256,17 @@ export default function Triage() {
                 </span>
               )}
             </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">
-              {filteredPretriage.length} of {pretriage.length} patients
+            <div className="flex items-center space-x-4">
+              <div className="text-sm text-gray-600 dark:text-gray-400">
+                {filteredPretriage.length} of {pretriage.length} patients
+              </div>
+              <Button
+                onClick={callNext}
+                disabled={processing === 'call-next'}
+                size="sm"
+              >
+                {processing === 'call-next' ? 'Calling...' : '📞 Call Next'}
+              </Button>
             </div>
           </div>
           

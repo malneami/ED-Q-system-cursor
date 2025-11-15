@@ -1,132 +1,234 @@
 import { useEffect, useState } from 'react';
+import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage } from '../components';
 
 type Zone = { id: string; name: string };
-type Ticket = { id: string; token: string; status: string; mrn?: string; name?: string };
+type Ticket = { id: string; token: string; status: string; mrn?: string; name?: string; ctasLevel?: number };
+
+const CTAS_OPTIONS = [
+  { value: '', label: 'Select CTAS' },
+  { value: '1', label: 'CTAS 1 - Resuscitation' },
+  { value: '2', label: 'CTAS 2 - Emergent' },
+  { value: '3', label: 'CTAS 3 - Urgent' },
+  { value: '4', label: 'CTAS 4 - Less Urgent' },
+  { value: '5', label: 'CTAS 5 - Non-Urgent' },
+];
 
 export default function Triage() {
-	const [zones, setZones] = useState<Zone[]>([]);
-	const [pretriage, setPretriage] = useState<Ticket[]>([]);
-	const [status, setStatus] = useState('');
-	const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-	const [ctasById, setCtasById] = useState<Record<string, number>>({});
-	const [zoneById, setZoneById] = useState<Record<string, string>>({});
-	const [loading, setLoading] = useState<boolean>(false);
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [pretriage, setPretriage] = useState<Ticket[]>([]);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const [ctasById, setCtasById] = useState<Record<string, number>>({});
+  const [zoneById, setZoneById] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState<boolean>(true);
+  const [processing, setProcessing] = useState<string>('');
 
-	useEffect(() => {
-		fetch(`${apiBase}/zones`).then((r) => r.json()).then(setZones);
-		const interval = setInterval(async () => {
-			const tickets = await fetch(`${apiBase}/tickets`).then((r) => r.json()).catch(() => []);
-			setPretriage((tickets || []).filter((t: Ticket) => t.status === 'pretriage'));
-		}, 2000);
-		return () => clearInterval(interval);
-	}, []);
+  useEffect(() => {
+    fetch(`${apiBase}/zones`).then((r) => r.json()).then(setZones).catch(() => {});
+    const interval = setInterval(async () => {
+      const tickets = await fetch(`${apiBase}/tickets`).then((r) => r.json()).catch(() => []);
+      setPretriage((tickets || []).filter((t: Ticket) => t.status === 'pretriage'));
+      setLoading(false);
+    }, 2000);
+    return () => clearInterval(interval);
+  }, []);
 
-	function suggestZoneIdForCtas(ctas?: number): string | undefined {
-		if (!ctas) return undefined;
-		// Simple mapping by name
-		const byName = (n: string) => zones.find((z) => z.name.toLowerCase().includes(n))?.id;
-		if (ctas === 1) return byName('resuscitation') || byName('resus') || byName('acute');
-		if (ctas === 2) return byName('acute') || byName('resuscitation') || byName('resus');
-		if (ctas === 3) return byName('acute');
-		if (ctas === 4 || ctas === 5) return byName('fast track') || byName('rapid');
-		return undefined;
-	}
+  function suggestZoneIdForCtas(ctas?: number): string | undefined {
+    if (!ctas) return undefined;
+    const byName = (n: string) => zones.find((z) => z.name.toLowerCase().includes(n))?.id;
+    if (ctas === 1) return byName('resuscitation') || byName('resus') || byName('acute');
+    if (ctas === 2) return byName('acute') || byName('resuscitation') || byName('resus');
+    if (ctas === 3) return byName('acute');
+    if (ctas === 4 || ctas === 5) return byName('fast track') || byName('rapid');
+    return undefined;
+  }
 
-	function onSelectCtas(ticketId: string, ctas: number) {
-		setCtasById((m) => ({ ...m, [ticketId]: ctas }));
-		// If no destination chosen yet, auto-suggest based on CTAS
-		if (!zoneById[ticketId]) {
-			const suggested = suggestZoneIdForCtas(ctas);
-			if (suggested) setZoneById((m) => ({ ...m, [ticketId]: suggested }));
-		}
-	}
+  function onSelectCtas(ticketId: string, ctas: number) {
+    setCtasById((m) => ({ ...m, [ticketId]: ctas }));
+    if (!zoneById[ticketId]) {
+      const suggested = suggestZoneIdForCtas(ctas);
+      if (suggested) setZoneById((m) => ({ ...m, [ticketId]: suggested }));
+    }
+  }
 
-	async function triageTicket(id: string) {
-		const ctasLevel = ctasById[id];
-		const destZoneId = zoneById[id] || zones[0]?.id;
-		if (!ctasLevel || ctasLevel < 1 || ctasLevel > 5) {
-			setStatus('Select CTAS 1–5');
-			return;
-		}
-		if (!destZoneId) {
-			setStatus('Select destination zone');
-			return;
-		}
-		setLoading(true);
-		const zone = zones.find((z) => z.id === destZoneId) || zones[0];
-		const res = await fetch(`${apiBase}/tickets/${id}`, {
-			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ctasLevel, destinationZoneId: zone.id }),
-		});
-		setLoading(false);
-		if (!res.ok) {
-			const err = await res.json().catch(() => ({}));
-			setStatus(`Error: ${err.error || res.statusText}`);
-			return;
-		}
-		setStatus('Updated');
-	}
+  async function triageTicket(id: string) {
+    const ctasLevel = ctasById[id];
+    const destZoneId = zoneById[id] || zones[0]?.id;
+    
+    if (!ctasLevel || ctasLevel < 1 || ctasLevel > 5) {
+      setError('Please select a CTAS level (1-5)');
+      return;
+    }
+    if (!destZoneId) {
+      setError('Please select a destination zone');
+      return;
+    }
+    
+    setProcessing(id);
+    setError('');
+    
+    try {
+      const zone = zones.find((z) => z.id === destZoneId) || zones[0];
+      const res = await fetch(`${apiBase}/tickets/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ctasLevel, destinationZoneId: zone.id }),
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+      
+      setStatus('✅ Patient triaged successfully');
+      setTimeout(() => setStatus(''), 3000);
+    } catch (err: any) {
+      setError(err.message || 'Triage failed');
+    } finally {
+      setProcessing('');
+    }
+  }
 
-	return (
-		<div style={{ fontFamily: 'ui-sans-serif, system-ui', padding: 24 }}>
-			<h1>Triage</h1>
-			<div style={{ opacity: 0.7, marginBottom: 12 }}>Assign CTAS and destination zone. This pilot screen polls pretriage list.</div>
-			<div>{loading ? 'Saving…' : status}</div>
-			<table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
-				<thead>
-					<tr>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }}>Token</th>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }}>MRN</th>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }}>Name</th>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }}>CTAS</th>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }}>Destination</th>
-						<th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 8 }} />
-					</tr>
-				</thead>
-				<tbody>
-					{pretriage.map((t) => (
-						<tr key={t.id}>
-							<td style={{ padding: 8, fontWeight: 700 }}>{t.token}</td>
-							<td style={{ padding: 8 }}>{t.mrn || '-'}</td>
-							<td style={{ padding: 8 }}>{t.name || '-'}</td>
-							<td style={{ padding: 8 }}>
-								<div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-									<select value={ctasById[t.id] ?? ''} onChange={(e) => onSelectCtas(t.id, Number(e.target.value))}>
-									<option value="">Select</option>
-									<option value={1}>CTAS 1</option>
-									<option value={2}>CTAS 2</option>
-									<option value={3}>CTAS 3</option>
-									<option value={4}>CTAS 4</option>
-									<option value={5}>CTAS 5</option>
-								</select>
-									<div>
-										<button onClick={() => onSelectCtas(t.id, 1)}>1</button>
-										<button onClick={() => onSelectCtas(t.id, 2)} style={{ marginLeft: 4 }}>2</button>
-										<button onClick={() => onSelectCtas(t.id, 3)} style={{ marginLeft: 4 }}>3</button>
-										<button onClick={() => onSelectCtas(t.id, 4)} style={{ marginLeft: 4 }}>4</button>
-										<button onClick={() => onSelectCtas(t.id, 5)} style={{ marginLeft: 4 }}>5</button>
-									</div>
-								</div>
-							</td>
-							<td style={{ padding: 8 }}>
-								<select value={zoneById[t.id] ?? ''} onChange={(e) => setZoneById((m) => ({ ...m, [t.id]: e.target.value }))}>
-									<option value="">Select zone</option>
-									{zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-								</select>
-							</td>
-							<td style={{ padding: 8 }}>
-								<button onClick={() => triageTicket(t.id)}>Assign</button>
-							</td>
-						</tr>
-					))}
-					{pretriage.length === 0 && (
-						<tr><td colSpan={6} style={{ padding: 8, opacity: 0.7 }}>No tokens in pretriage (upload via Registration)</td></tr>
-					)}
-				</tbody>
-			</table>
-		</div>
-	);
+  const getCtasVariant = (ctas: number): 'ctas1' | 'ctas2' | 'ctas3' | 'ctas4' | 'ctas5' => {
+    return `ctas${ctas}` as any;
+  };
+
+  if (loading) {
+    return (
+      <Layout title="Triage">
+        <Loading message="Loading pretriage queue..." />
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout title="Triage">
+      <Card description="Assign CTAS level and destination zone to patients in pretriage">
+        {status && (
+          <div className="mb-4 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+            <p className="text-green-800 dark:text-green-200">{status}</p>
+          </div>
+        )}
+        
+        {error && (
+          <div className="mb-4">
+            <ErrorMessage message={error} onRetry={() => setError('')} />
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead className="bg-gray-50 dark:bg-gray-700/50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  Token
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  MRN
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  Name
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  CTAS Level
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  Destination
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              {pretriage.map((t) => (
+                <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className="font-semibold text-gray-900 dark:text-white">{t.token}</span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                    {t.mrn || '—'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                    {t.name || '—'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={ctasById[t.id] ?? ''}
+                        onChange={(e) => onSelectCtas(t.id, Number(e.target.value))}
+                        className="block w-48 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-700 dark:text-white text-sm"
+                      >
+                        {CTAS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {ctasById[t.id] && (
+                        <Badge variant={getCtasVariant(ctasById[t.id])}>
+                          CTAS {ctasById[t.id]}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex gap-1 mt-2">
+                      {[1, 2, 3, 4, 5].map((ctas) => (
+                        <button
+                          key={ctas}
+                          onClick={() => onSelectCtas(t.id, ctas)}
+                          className={`px-2 py-1 text-xs font-medium rounded ${
+                            ctasById[t.id] === ctas
+                              ? 'bg-primary-600 text-white'
+                              : 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-500'
+                          }`}
+                        >
+                          {ctas}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <select
+                      value={zoneById[t.id] ?? ''}
+                      onChange={(e) => setZoneById((m) => ({ ...m, [t.id]: e.target.value }))}
+                      className="block w-48 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-700 dark:text-white text-sm"
+                    >
+                      <option value="">Select zone</option>
+                      {zones.map((z) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      onClick={() => triageTicket(t.id)}
+                      loading={processing === t.id}
+                      disabled={!ctasById[t.id] || !zoneById[t.id]}
+                    >
+                      Assign
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {pretriage.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <div className="flex flex-col items-center">
+                      <span className="text-4xl mb-2">📋</span>
+                      <p>No patients in pretriage</p>
+                      <p className="text-sm mt-1">Upload patients via Registration</p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </Layout>
+  );
 }
-
-

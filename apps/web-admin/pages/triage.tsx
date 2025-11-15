@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage } from '../components';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, SearchBar } from '../components';
+import { useQueueStream } from '../hooks/useQueueStream';
 
 type Zone = { id: string; name: string };
 type Ticket = { id: string; token: string; status: string; mrn?: string; name?: string; ctasLevel?: number };
@@ -23,16 +24,44 @@ export default function Triage() {
   const [zoneById, setZoneById] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [processing, setProcessing] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  const { data: queueData, isConnected, lastUpdated } = useQueueStream();
+
+  const filteredPretriage = useMemo(() => {
+    if (!searchQuery.trim()) return pretriage;
+    
+    const query = searchQuery.toLowerCase();
+    return pretriage.filter((t) => {
+      return (
+        t.token.toLowerCase().includes(query) ||
+        t.mrn?.toLowerCase().includes(query) ||
+        t.name?.toLowerCase().includes(query)
+      );
+    });
+  }, [pretriage, searchQuery]);
+
+  const fetchPretriageQueue = useCallback(async () => {
+    try {
+      const tickets = await fetch(`${apiBase}/tickets`).then((r) => r.json());
+      setPretriage((tickets || []).filter((t: Ticket) => t.status === 'pretriage'));
+      setLoading(false);
+    } catch (err) {
+      console.error('Failed to fetch pretriage queue:', err);
+      setLoading(false);
+    }
+  }, [apiBase]);
 
   useEffect(() => {
     fetch(`${apiBase}/zones`).then((r) => r.json()).then(setZones).catch(() => {});
-    const interval = setInterval(async () => {
-      const tickets = await fetch(`${apiBase}/tickets`).then((r) => r.json()).catch(() => []);
-      setPretriage((tickets || []).filter((t: Ticket) => t.status === 'pretriage'));
-      setLoading(false);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, []);
+    fetchPretriageQueue();
+  }, [apiBase, fetchPretriageQueue]);
+
+  useEffect(() => {
+    if (queueData) {
+      fetchPretriageQueue();
+    }
+  }, [queueData, fetchPretriageQueue]);
 
   function suggestZoneIdForCtas(ctas?: number): string | undefined {
     if (!ctas) return undefined;
@@ -105,6 +134,31 @@ export default function Triage() {
   return (
     <Layout title="Triage">
       <Card description="Assign CTAS level and destination zone to patients in pretriage">
+        <div className="mb-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+              <span className="text-xs text-gray-600 dark:text-gray-400">
+                {isConnected ? 'Live Updates' : 'Disconnected'}
+              </span>
+              {lastUpdated && (
+                <span className="text-xs text-gray-500 dark:text-gray-500">
+                  • Updated {lastUpdated.toLocaleTimeString()}
+                </span>
+              )}
+            </div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+              {filteredPretriage.length} of {pretriage.length} patients
+            </div>
+          </div>
+          
+          <SearchBar
+            placeholder="Search by token, MRN, or name..."
+            onSearch={setSearchQuery}
+            className="max-w-md"
+          />
+        </div>
+        
         {status && (
           <div className="mb-4 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
             <p className="text-green-800 dark:text-green-200">{status}</p>
@@ -142,7 +196,7 @@ export default function Triage() {
               </tr>
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              {pretriage.map((t) => (
+              {filteredPretriage.map((t) => (
                 <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className="font-semibold text-gray-900 dark:text-white">{t.token}</span>
@@ -214,13 +268,15 @@ export default function Triage() {
                   </td>
                 </tr>
               ))}
-              {pretriage.length === 0 && (
+              {filteredPretriage.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     <div className="flex flex-col items-center">
-                      <span className="text-4xl mb-2">📋</span>
-                      <p>No patients in pretriage</p>
-                      <p className="text-sm mt-1">Upload patients via Registration</p>
+                      <span className="text-4xl mb-2">{searchQuery ? '🔍' : '📋'}</span>
+                      <p>{searchQuery ? 'No matches found' : 'No patients in pretriage'}</p>
+                      <p className="text-sm mt-1">
+                        {searchQuery ? 'Try a different search term' : 'Upload patients via Registration'}
+                      </p>
                     </div>
                   </td>
                 </tr>

@@ -3,6 +3,7 @@ export { Card } from './Card';
 export { Input } from './Input';
 export { Select } from './Select';
 export { Badge } from './Badge';
+export { SearchBar } from './ui/SearchBar';
 export { Layout } from './Layout';
 export { Loading, Spinner } from './Loading';
 export { ErrorBoundary, ErrorMessage } from './ErrorBoundary';

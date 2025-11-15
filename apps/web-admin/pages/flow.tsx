@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage } from '../components';
+import { useQueueStream } from '../hooks/useQueueStream';
 
 type Zone = { id: string; name: string };
 type Room = { id: string; code: string; zoneId: string };
@@ -18,6 +19,18 @@ export default function FlowBoard() {
   const [transferTo, setTransferTo] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  
+  const { data: queueData, isConnected, lastUpdated } = useQueueStream();
+
+  const fetchQueue = useCallback(async () => {
+    if (!selectedZone) return;
+    try {
+      const data = await fetch(`${apiBase}/queues/${selectedZone}`).then((r) => r.json());
+      setQueue(data?.queue || []);
+    } catch (err) {
+      console.error('Failed to fetch queue:', err);
+    }
+  }, [apiBase, selectedZone]);
 
   useEffect(() => {
     Promise.all([
@@ -29,16 +42,17 @@ export default function FlowBoard() {
       if (z.length > 0) setSelectedZone(z[0].id);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
-    if (!selectedZone) return;
-    const interval = setInterval(async () => {
-      const data = await fetch(`${apiBase}/queues/${selectedZone}`).then((r) => r.json()).catch(() => null);
-      setQueue(data?.queue || []);
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [selectedZone]);
+    fetchQueue();
+  }, [selectedZone, fetchQueue]);
+
+  useEffect(() => {
+    if (queueData) {
+      fetchQueue();
+    }
+  }, [queueData, fetchQueue]);
 
   const zoneRooms = useMemo(() => rooms.filter((r) => r.zoneId === selectedZone), [rooms, selectedZone]);
 
@@ -211,6 +225,19 @@ export default function FlowBoard() {
         {error && <ErrorMessage message={error} onRetry={() => setError('')} />}
 
         <Card title={`Queue for ${zones.find(z => z.id === selectedZone)?.name || 'Selected Zone'}`}>
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+              <span className="text-xs text-gray-600 dark:text-gray-400">
+                {isConnected ? 'Live Updates' : 'Disconnected'}
+              </span>
+              {lastUpdated && (
+                <span className="text-xs text-gray-500 dark:text-gray-500">
+                  • Updated {lastUpdated.toLocaleTimeString()}
+                </span>
+              )}
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-700/50">

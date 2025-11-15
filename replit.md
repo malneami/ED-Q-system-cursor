@@ -9,6 +9,13 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Completed Flow Board Workflow Enhancements
+  - **Two-Column Layout**: Responsive grid layout with waiting queue (2/3 width) and called patients side list (1/3 width)
+  - **Called Patients Side List**: Called patients remain visible in dedicated side panel until marked complete (not hidden after call)
+  - **CTAS Editing in Flow**: Inline dropdown allows CTAS level changes for already-triaged patients in waiting queue
+  - **Visual Design**: Called patients displayed in blue-themed cards with token, CTAS, priority boost indicator, and action buttons
+  - **Actions**: Complete, Transfer, and No-show buttons available for both waiting and called patients
+
 - **2024-11-15**: Completed Phase 2 Enhanced Functionality
   - **Real-time SSE Integration**: Live queue updates with connection indicators across all admin pages
   - **Search & Filtering**: Debounced SearchBar component with result counters on Triage page

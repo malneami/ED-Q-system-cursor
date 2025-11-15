@@ -58,7 +58,9 @@ export interface CallEvent {
 export interface DisplayToken {
         token: string;
         zoneName?: string;
+        zoneNameAr?: string;
         roomCode?: string;
+        roomCodeAr?: string;
         ctasLevel?: 1 | 2 | 3 | 4 | 5;
 }
 

@@ -73,7 +73,9 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
         const nowCalling = calledTickets.map((t) => ({
                 token: t.token,
                 zoneName: t.currentZone?.name,
+                zoneNameAr: t.currentZone?.nameAr || undefined,
                 roomCode: t.currentRoom?.code || undefined,
+                roomCodeAr: t.currentRoom?.codeAr || undefined,
                 ctasLevel: (t.ctasLevel as 1 | 2 | 3 | 4 | 5 | undefined) || undefined,
         }));
 
@@ -447,10 +449,10 @@ app.post('/import', upload.single('file'), async (req, res) => {
 // Settings - Zones Management
 // TODO: Add authentication middleware to verify ADMIN role for all settings endpoints
 app.post('/zones', async (req, res) => {
-        const { name } = req.body;
+        const { name, nameAr } = req.body;
         if (!name) return res.status(400).json({ error: 'Zone name is required' });
         try {
-                const zone = await prisma.zone.create({ data: { name }, include: { _count: { select: { rooms: true, queues: true } } } });
+                const zone = await prisma.zone.create({ data: { name, nameAr }, include: { _count: { select: { rooms: true, queues: true } } } });
                 return res.json(zone);
         } catch (err: any) {
                 return res.status(400).json({ error: err.message || 'Failed to create zone' });
@@ -459,10 +461,12 @@ app.post('/zones', async (req, res) => {
 
 app.patch('/zones/:id', async (req, res) => {
         const { id } = req.params;
-        const { name } = req.body;
+        const { name, nameAr } = req.body;
         if (!name) return res.status(400).json({ error: 'Zone name is required' });
         try {
-                const zone = await prisma.zone.update({ where: { id }, data: { name } });
+                const data: any = { name };
+                if (nameAr !== undefined) data.nameAr = nameAr;
+                const zone = await prisma.zone.update({ where: { id }, data });
                 return res.json(zone);
         } catch (err: any) {
                 return res.status(400).json({ error: err.message || 'Failed to update zone' });
@@ -499,10 +503,10 @@ app.get('/zones/:zoneId/rooms', async (req, res) => {
 
 // Settings - Rooms Management
 app.post('/rooms', async (req, res) => {
-        const { code, zoneId } = req.body;
+        const { code, codeAr, zoneId } = req.body;
         if (!code || !zoneId) return res.status(400).json({ error: 'Room code and zone are required' });
         try {
-                const room = await prisma.room.create({ data: { code, zoneId } });
+                const room = await prisma.room.create({ data: { code, codeAr, zoneId } });
                 return res.json(room);
         } catch (err: any) {
                 return res.status(400).json({ error: err.message || 'Failed to create room' });
@@ -511,9 +515,10 @@ app.post('/rooms', async (req, res) => {
 
 app.patch('/rooms/:id', async (req, res) => {
         const { id } = req.params;
-        const { code, zoneId } = req.body;
+        const { code, codeAr, zoneId } = req.body;
         const data: any = {};
         if (code) data.code = code;
+        if (codeAr !== undefined) data.codeAr = codeAr;
         if (zoneId) data.zoneId = zoneId;
         try {
                 const room = await prisma.room.update({ where: { id }, data });

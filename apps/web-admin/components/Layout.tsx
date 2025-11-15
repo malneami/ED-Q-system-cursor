@@ -10,16 +10,7 @@ interface LayoutProps {
 
 export function Layout({ children, title }: LayoutProps) {
   const router = useRouter();
-  let theme = 'light';
-  let toggleTheme = () => {};
-  
-  try {
-    const themeContext = useTheme();
-    theme = themeContext.theme;
-    toggleTheme = themeContext.toggleTheme;
-  } catch (e) {
-    // ThemeProvider not available yet
-  }
+  const { theme, toggleTheme } = useTheme();
 
   const navItems = [
     { href: '/', label: 'Dashboard', icon: '🏠' },

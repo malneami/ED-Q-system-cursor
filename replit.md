@@ -9,6 +9,15 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Added Quick Call Feature to Triage Page
+  - **Call Next Button**: Added "📞 Call Next" button in Triage page header for quick patient calling
+  - **Automatic Zone Selection**: Automatically calls to "Triage" zone (or first available zone if Triage doesn't exist)
+  - **One-Click Operation**: No room selection needed - simple one-click call action
+  - **User Feedback**: Shows success message with zone name ("✅ Patient called to [Zone]")
+  - **Error Handling**: Displays user-friendly errors (e.g., "no waiting tickets" when queue is empty)
+  - **Processing State**: Button disabled during call with "Calling..." text to prevent duplicate calls
+  - **Workflow**: Staff can quickly call next patient directly from Triage page without switching to Flow Board
+
 - **2024-11-15**: Display Board Layout Optimization - Removed Zone Cards
   - **Removed Zone Cards**: Eliminated all individual zone sections to reduce clutter and simplify display
   - **Responsive Grid Layout**: Implemented 3:1 grid layout (75% NOW CALLING, 25% sidebar) that prevents overlap

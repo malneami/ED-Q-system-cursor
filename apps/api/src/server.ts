@@ -117,6 +117,20 @@ function rankQueueForZoneSync(entries: Array<any>): Array<any> {
         return ranked;
 }
 
+async function findOrCreateTriageZone(): Promise<string> {
+        let triageZone = await prisma.zone.findFirst({
+                where: { name: { contains: 'Triage', mode: 'insensitive' } },
+        });
+        
+        if (!triageZone) {
+                triageZone = await prisma.zone.create({
+                        data: { name: 'Triage' },
+                });
+        }
+        
+        return triageZone.id;
+}
+
 // Routes
 app.get('/zones', async (_req, res) => {
         const zones = await prisma.zone.findMany({
@@ -182,8 +196,26 @@ app.post('/tickets', async (req, res) => {
                                         token,
                                         mrn,
                                         name,
-                                        status: 'pretriage',
+                                        status: 'waiting',
                                         registrationDate: new Date(),
+                                },
+                        });
+
+                        let triageZone = await tx.zone.findFirst({
+                                where: { name: { contains: 'Triage', mode: 'insensitive' } },
+                        });
+                        
+                        if (!triageZone) {
+                                triageZone = await tx.zone.create({
+                                        data: { name: 'Triage' },
+                                });
+                        }
+
+                        await tx.queueEntry.create({
+                                data: {
+                                        ticketId: ticket.id,
+                                        zoneId: triageZone.id,
+                                        status: 'waiting',
                                 },
                         });
 
@@ -257,8 +289,26 @@ app.post('/tickets/bulk', async (req, res) => {
                                                         token,
                                                         mrn,
                                                         name,
-                                                        status: 'pretriage',
+                                                        status: 'waiting',
                                                         registrationDate: new Date(),
+                                                },
+                                        });
+
+                                        let triageZone = await tx.zone.findFirst({
+                                                where: { name: { contains: 'Triage', mode: 'insensitive' } },
+                                        });
+                                        
+                                        if (!triageZone) {
+                                                triageZone = await tx.zone.create({
+                                                        data: { name: 'Triage' },
+                                                });
+                                        }
+
+                                        await tx.queueEntry.create({
+                                                data: {
+                                                        ticketId: ticket.id,
+                                                        zoneId: triageZone.id,
+                                                        status: 'waiting',
                                                 },
                                         });
 
@@ -397,7 +447,23 @@ app.patch('/tickets/:id', async (req, res) => {
                                         status: newStatus as any,
                                 },
                         });
-                        // Ensure a waiting queue entry exists
+                        
+                        // Mark any Triage queue entries as completed (patient is leaving Triage)
+                        const triageZone = await prisma.zone.findFirst({
+                                where: { name: { contains: 'Triage', mode: 'insensitive' } },
+                        });
+                        if (triageZone && triageZone.id !== destinationZoneId) {
+                                await prisma.queueEntry.updateMany({
+                                        where: { 
+                                                ticketId: id, 
+                                                zoneId: triageZone.id,
+                                                status: { not: 'completed' }
+                                        },
+                                        data: { status: 'completed' },
+                                });
+                        }
+                        
+                        // Ensure a waiting queue entry exists for destination zone
                         const existing = await prisma.queueEntry.findFirst({
                                 where: { ticketId: id, zoneId: destinationZoneId, status: { not: 'completed' } },
                         });

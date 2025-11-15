@@ -34,6 +34,7 @@ export default function DisplayBoard() {
   const lastPayloadRef = useRef<string>('');
   const [clock, setClock] = useState<string>('');
   const [soundMode, setSoundMode] = useState<'chime' | 'arabic' | 'both'>('both');
+  const soundModeRef = useRef<'chime' | 'arabic' | 'both'>('both');
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -91,7 +92,7 @@ export default function DisplayBoard() {
     return () => {
       es.close();
     };
-  }, [soundMode]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -103,6 +104,7 @@ export default function DisplayBoard() {
   }, []);
 
   useEffect(() => {
+    soundModeRef.current = soundMode;
     try {
       localStorage.setItem('display.soundMode', soundMode);
     } catch {}
@@ -136,19 +138,21 @@ export default function DisplayBoard() {
   }, [snapshot, zones]);
 
   function handleNewCall(calledTokens: DisplayToken[]) {
-    if (soundMode === 'chime' || soundMode === 'both') {
+    const mode = soundModeRef.current;
+    if (mode === 'chime' || mode === 'both') {
       playChime();
     }
-    if (soundMode === 'arabic' || soundMode === 'both') {
+    if (mode === 'arabic' || mode === 'both') {
       calledTokens.forEach(token => speakArabic(token));
     }
   }
 
   function manualReplay(token: DisplayToken) {
-    if (soundMode === 'chime' || soundMode === 'both') {
+    const mode = soundModeRef.current;
+    if (mode === 'chime' || mode === 'both') {
       playChime();
     }
-    if (soundMode === 'arabic' || soundMode === 'both') {
+    if (mode === 'arabic' || mode === 'both') {
       speakArabic(token);
     }
   }

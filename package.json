@@ -15,5 +15,10 @@
   },
   "devDependencies": {
     "@types/uuid": "^10.0.0"
+  },
+  "dependencies": {
+    "@types/papaparse": "^5.5.0",
+    "papaparse": "^5.5.3",
+    "react-dropzone": "^14.3.8"
   }
 }

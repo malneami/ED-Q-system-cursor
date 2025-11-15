@@ -74,6 +74,7 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 token: t.token,
                 zoneName: t.currentZone?.name,
                 roomCode: t.currentRoom?.code || undefined,
+                ctasLevel: t.ctasLevel || undefined,
         }));
 
         return { waitingForTriage, waitingByZone, nextUpByZone, nowCalling };

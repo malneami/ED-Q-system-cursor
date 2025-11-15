@@ -278,14 +278,16 @@ export default function DisplayBoard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {snapshot.nowCalling.map((c, idx) => {
                   const ctasColors = getCtasColors(c.ctasLevel);
+                  const isRecent = isRecentlyCalled(c.token);
                   return (
                     <div
                       key={c.token + idx}
                       className={`flex flex-col gap-3 p-6 rounded-xl transition-all duration-300 border-4 ${
-                        isRecentlyCalled(c.token)
-                          ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl animate-pulse`
+                        isRecent
+                          ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl`
                           : `${ctasColors.bgMuted} ${ctasColors.border}`
-                      }`}
+                      } ${isRecent ? 'scale-105' : ''}`}
+                      style={isRecent ? { animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 3' } : {}}
                     >
                       <div className="flex items-center justify-between">
                         <div className="text-6xl font-black tracking-wider">{c.token}</div>
@@ -298,7 +300,7 @@ export default function DisplayBoard() {
                       <div className="border-t-2 border-gray-600 pt-3">
                         <div className="text-sm text-gray-400 uppercase tracking-wide mb-1">Destination</div>
                         <div className="text-3xl font-bold">
-                          {c.zoneName}
+                          {c.zoneName ?? '—'}
                         </div>
                         {c.roomCode && (
                           <div className="text-2xl font-semibold text-blue-300">

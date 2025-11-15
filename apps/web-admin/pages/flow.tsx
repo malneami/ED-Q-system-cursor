@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, Checkbox, BulkActionsToolbar } from '../components';
+import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, Checkbox, BulkActionsToolbar, PriorityBoostModal } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
 
 type Zone = { id: string; name: string };
 type Room = { id: string; code: string; zoneId: string };
 type QueueEntry = any;
 type Ticket = any;
+
+const BOOST_AMOUNT = 100;
 
 export default function FlowBoard() {
   const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -21,6 +23,8 @@ export default function FlowBoard() {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkTransferZone, setBulkTransferZone] = useState<string | null>(null);
+  const [boostModalOpen, setBoostModalOpen] = useState(false);
+  const [boostTargetTicket, setBoostTargetTicket] = useState<{ id: string; token: string } | null>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -91,6 +95,44 @@ export default function FlowBoard() {
     }
   }
 
+  const openBoostModal = (ticketId: string, ticketToken: string) => {
+    setBoostTargetTicket({ id: ticketId, token: ticketToken });
+    setBoostModalOpen(true);
+  };
+
+  const closeBoostModal = () => {
+    setBoostModalOpen(false);
+    setBoostTargetTicket(null);
+  };
+
+  const handleBoostConfirm = async (reason: string) => {
+    if (!boostTargetTicket) return;
+
+    try {
+      const res = await fetch(`${apiBase}/tickets/${boostTargetTicket.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          manualPriorityBoost: BOOST_AMOUNT,
+          manualPriorityBoostReason: reason
+        }),
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+
+      setStatus(`🔥 Priority boosted for ${boostTargetTicket.token}`);
+      setTimeout(() => setStatus(''), 3000);
+      closeBoostModal();
+      fetchQueue();
+    } catch (err: any) {
+      setError(err.message || 'Boost failed');
+      throw err;
+    }
+  };
+
   async function boostAndCall(ticketId: string) {
     setProcessing(ticketId);
     setError('');
@@ -98,7 +140,10 @@ export default function FlowBoard() {
       const res1 = await fetch(`${apiBase}/tickets/${ticketId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ manualPriorityBoost: 50 }),
+        body: JSON.stringify({ 
+          manualPriorityBoost: BOOST_AMOUNT,
+          manualPriorityBoostReason: 'Priority call requested'
+        }),
       });
       
       if (!res1.ok) {
@@ -384,9 +429,16 @@ export default function FlowBoard() {
                       />
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="font-semibold text-gray-900 dark:text-white">
-                        {row.ticket?.token}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-gray-900 dark:text-white">
+                          {row.ticket?.token}
+                        </span>
+                        {row.ticket?.manualPriorityBoost > 0 && (
+                          <Badge variant="warning" className="text-xs">
+                            🔥 Boosted
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {row.ticket?.ctasLevel ? (
@@ -414,6 +466,15 @@ export default function FlowBoard() {
                         >
                           Call This
                         </Button>
+                        {row.ticket?.manualPriorityBoost === 0 && (
+                          <Button
+                            size="sm"
+                            variant="warning"
+                            onClick={() => openBoostModal(row.ticket?.id, row.ticket?.token)}
+                          >
+                            🔥 Boost
+                          </Button>
+                        )}
                         <div className="flex items-center gap-1">
                           <select
                             value={transferTo[row.ticket?.id] ?? ''}
@@ -518,6 +579,13 @@ export default function FlowBoard() {
           },
         ]}
         onClearSelection={() => setSelectedIds(new Set())}
+      />
+
+      <PriorityBoostModal
+        isOpen={boostModalOpen}
+        patientToken={boostTargetTicket?.token || ''}
+        onConfirm={handleBoostConfirm}
+        onCancel={closeBoostModal}
       />
     </Layout>
   );

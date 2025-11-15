@@ -154,21 +154,40 @@ app.patch('/tickets/:id', async (req, res) => {
         const id = req.params.id;
         const t = await prisma.ticket.findUnique({ where: { id } });
         if (!t) return res.status(404).json({ error: 'not found' });
-        const { ctasLevel, destinationZoneId, status, manualPriorityBoost } = req.body ?? {};
+        const { 
+                ctasLevel, 
+                destinationZoneId, 
+                status, 
+                manualPriorityBoost,
+                manualPriorityBoostReason
+        } = req.body ?? {};
         if (ctasLevel && ![1, 2, 3, 4, 5].includes(ctasLevel)) {
                 return res.status(400).json({ error: 'invalid ctasLevel' });
         }
         try {
+                const updateData: any = {
+                        ctasLevel: ctasLevel ?? t.ctasLevel,
+                        status: (status as any) ?? t.status,
+                };
+
+                if (typeof manualPriorityBoost === 'number') {
+                        updateData.manualPriorityBoost = Math.max(0, Math.min(100, manualPriorityBoost));
+                        if (manualPriorityBoost > 0) {
+                                if (!manualPriorityBoostReason || typeof manualPriorityBoostReason !== 'string' || !manualPriorityBoostReason.trim()) {
+                                        return res.status(400).json({ error: 'manualPriorityBoostReason is required when boosting' });
+                                }
+                                updateData.manualPriorityBoostReason = manualPriorityBoostReason.trim();
+                                updateData.manualPriorityBoostedAt = new Date();
+                        } else {
+                                updateData.manualPriorityBoostReason = null;
+                                updateData.manualPriorityBoostedAt = null;
+                                updateData.manualPriorityBoostedById = null;
+                        }
+                }
+
                 let updated = await prisma.ticket.update({
                         where: { id },
-                        data: {
-                                ctasLevel: ctasLevel ?? t.ctasLevel,
-                                manualPriorityBoost:
-                                        typeof manualPriorityBoost === 'number'
-                                                ? Math.max(0, Math.min(50, manualPriorityBoost))
-                                                : t.manualPriorityBoost,
-                                status: (status as any) ?? t.status,
-                        },
+                        data: updateData,
                 });
                 if (destinationZoneId) {
                         const zone = await prisma.zone.findUnique({ where: { id: destinationZoneId } });

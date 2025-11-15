@@ -35,6 +35,7 @@ model Ticket {
   ctasLevel Int?
   status    String
   createdAt DateTime     @default(now())
+  registrationDate DateTime @default(now())
   manualPriorityBoost Int @default(0)
   manualPriorityBoostReason String?
   manualPriorityBoostedAt DateTime?
@@ -110,6 +111,10 @@ model SystemSettings {
   tokenPrefix         String   @default("ED")
   autoIncrementStart  Int      @default(1)
   displayRefreshRate  Int      @default(5000)
+  tokenResetTime      String   @default("07:00")
+  autoDeleteTicketsAfterHours Int @default(24)
+  currentDailyToken   Int      @default(1)
+  lastResetDate       DateTime @default(now())
   updatedAt           DateTime @updatedAt
 }
 

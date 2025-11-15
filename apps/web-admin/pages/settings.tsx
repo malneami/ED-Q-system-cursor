@@ -36,6 +36,10 @@ type SystemSettings = {
   tokenPrefix: string;
   autoIncrementStart: number;
   displayRefreshRate: number;
+  tokenResetTime: string;
+  autoDeleteTicketsAfterHours: number;
+  currentDailyToken: number;
+  lastResetDate: string;
 };
 
 type Tab = 'zones' | 'system' | 'users';
@@ -566,6 +570,34 @@ export default function Settings() {
                   />
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     Current: {systemSettings.displayRefreshRate / 1000} seconds
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Daily Token Reset Time
+                  </label>
+                  <Input
+                    type="time"
+                    value={systemSettings.tokenResetTime}
+                    onChange={(e) => setSystemSettings({ ...systemSettings, tokenResetTime: e.target.value })}
+                  />
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    Token counter resets to 1 at this time daily (24-hour format)
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Auto-Delete Old Tickets After (hours)
+                  </label>
+                  <Input
+                    type="number"
+                    value={systemSettings.autoDeleteTicketsAfterHours}
+                    onChange={(e) => setSystemSettings({ ...systemSettings, autoDeleteTicketsAfterHours: Number(e.target.value) })}
+                    min="1"
+                    step="1"
+                  />
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    All tickets older than this will be automatically deleted (default: 24 hours)
                   </p>
                 </div>
                 <div className="pt-4">

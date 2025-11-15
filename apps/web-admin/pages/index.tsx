@@ -6,29 +6,48 @@ import { useQueueStream } from '../hooks/useQueueStream';
 export default function Home() {
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
   const [totalToday, setTotalToday] = useState<number>(0);
+  const [oldUncalledTickets, setOldUncalledTickets] = useState<number>(0);
+  const [systemSettings, setSystemSettings] = useState<any>(null);
 
   useEffect(() => {
-    async function fetchTotalToday() {
+    async function fetchData() {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL;
         if (!apiUrl) return;
         
-        const res = await fetch(`${apiUrl}/tickets`);
-        if (res.ok) {
-          const tickets = await res.json();
+        const [ticketsRes, settingsRes] = await Promise.all([
+          fetch(`${apiUrl}/tickets`),
+          fetch(`${apiUrl}/settings/system`)
+        ]);
+        
+        if (ticketsRes.ok) {
+          const tickets = await ticketsRes.json();
           const today = new Date().toDateString();
           const todayTickets = tickets.filter((t: any) => {
             const ticketDate = new Date(t.createdAt).toDateString();
             return ticketDate === today;
           });
           setTotalToday(todayTickets.length);
+
+          const oldUncalled = tickets.filter((t: any) => {
+            const ticketDate = new Date(t.registrationDate || t.createdAt);
+            const isOld = ticketDate.toDateString() !== today;
+            const isUncalled = t.status !== 'completed' && t.status !== 'noshow';
+            return isOld && isUncalled;
+          });
+          setOldUncalledTickets(oldUncalled.length);
+        }
+
+        if (settingsRes.ok) {
+          const settings = await settingsRes.json();
+          setSystemSettings(settings);
         }
       } catch (err) {
-        console.error('Failed to fetch total today:', err);
+        console.error('Failed to fetch data:', err);
       }
     }
-    fetchTotalToday();
-    const interval = setInterval(fetchTotalToday, 30000);
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -61,6 +80,23 @@ export default function Home() {
 
   return (
     <Layout title="Dashboard">
+      {oldUncalledTickets > 0 && (
+        <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border-l-4 border-yellow-400 rounded-lg">
+          <div className="flex items-center">
+            <span className="text-2xl mr-3">⚠️</span>
+            <div>
+              <h3 className="text-lg font-semibold text-yellow-800 dark:text-yellow-300">
+                Old Uncalled Patients Detected
+              </h3>
+              <p className="text-sm text-yellow-700 dark:text-yellow-400 mt-1">
+                {oldUncalledTickets} patient{oldUncalledTickets !== 1 ? 's' : ''} from previous days still waiting (not completed). 
+                Please review and prioritize these patients.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {features.map((feature) => (
           <Link key={feature.href} href={feature.href}>
@@ -97,7 +133,7 @@ export default function Home() {
             )}
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
             <p className="text-sm text-gray-600 dark:text-gray-400">Waiting for Triage</p>
             <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{waitingForTriage}</p>
@@ -114,6 +150,15 @@ export default function Home() {
             <p className="text-sm text-gray-600 dark:text-gray-400">Total Today</p>
             <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{totalToday}</p>
           </div>
+          {systemSettings && (
+            <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-600 dark:text-blue-400">Daily Tokens</p>
+              <p className="text-3xl font-bold text-blue-900 dark:text-blue-300 mt-2">{systemSettings.currentDailyToken}</p>
+              <p className="text-xs text-blue-500 dark:text-blue-500 mt-1">
+                Reset: {new Date(systemSettings.lastResetDate).toLocaleDateString()}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
     </Layout>

@@ -146,21 +146,49 @@ app.get('/tickets', async (_req, res) => {
 
 // Create token
 app.post('/tickets', async (req, res) => {
-        const { token, mrn, name } = req.body ?? {};
-        if (!token || typeof token !== 'string') {
-                return res.status(400).json({ error: 'token is required' });
-        }
+        const { mrn, name } = req.body ?? {};
         try {
-                const t = await prisma.ticket.create({
-                        data: {
-                                token,
-                                mrn,
-                                name,
-                                status: 'pretriage',
-                        },
+                const result = await prisma.$transaction(async (tx) => {
+                        let settings = await tx.systemSettings.findFirst();
+                        if (!settings) {
+                                const autoIncrementStart = 1;
+                                settings = await tx.systemSettings.create({
+                                        data: {
+                                                hospitalName: 'Emergency Department',
+                                                tokenPrefix: 'ED',
+                                                autoIncrementStart,
+                                                displayRefreshRate: 5000,
+                                                tokenResetTime: '07:00',
+                                                autoDeleteTicketsAfterHours: 24,
+                                                currentDailyToken: autoIncrementStart - 1,
+                                                lastResetDate: new Date(),
+                                        },
+                                });
+                        }
+
+                        const updatedSettings = await tx.systemSettings.update({
+                                where: { id: settings.id },
+                                data: { currentDailyToken: { increment: 1 } },
+                        });
+
+                        const tokenNumber = updatedSettings.currentDailyToken;
+                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
+
+                        const ticket = await tx.ticket.create({
+                                data: {
+                                        token,
+                                        mrn,
+                                        name,
+                                        status: 'pretriage',
+                                        registrationDate: new Date(),
+                                },
+                        });
+
+                        return ticket;
                 });
+
                 await broadcastSnapshot();
-                return res.json(t);
+                return res.json(result);
         } catch (e: any) {
                 return res.status(400).json({ error: e?.message || 'create failed' });
         }
@@ -636,13 +664,15 @@ app.get('/settings/system', async (_req, res) => {
 
 app.patch('/settings/system', async (req, res) => {
         try {
-                const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate } = req.body;
+                const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate, tokenResetTime, autoDeleteTicketsAfterHours } = req.body;
                 
                 const updateData: any = {};
                 if (hospitalName !== undefined && typeof hospitalName === 'string') updateData.hospitalName = hospitalName;
                 if (tokenPrefix !== undefined && typeof tokenPrefix === 'string') updateData.tokenPrefix = tokenPrefix;
                 if (autoIncrementStart !== undefined && typeof autoIncrementStart === 'number') updateData.autoIncrementStart = autoIncrementStart;
                 if (displayRefreshRate !== undefined && typeof displayRefreshRate === 'number') updateData.displayRefreshRate = displayRefreshRate;
+                if (tokenResetTime !== undefined && typeof tokenResetTime === 'string') updateData.tokenResetTime = tokenResetTime;
+                if (autoDeleteTicketsAfterHours !== undefined && typeof autoDeleteTicketsAfterHours === 'number') updateData.autoDeleteTicketsAfterHours = autoDeleteTicketsAfterHours;
                 
                 let settings = await prisma.systemSettings.findFirst();
                 if (!settings) {
@@ -652,6 +682,8 @@ app.patch('/settings/system', async (req, res) => {
                                         tokenPrefix: updateData.tokenPrefix || 'ED',
                                         autoIncrementStart: updateData.autoIncrementStart || 1,
                                         displayRefreshRate: updateData.displayRefreshRate || 5000,
+                                        tokenResetTime: updateData.tokenResetTime || '07:00',
+                                        autoDeleteTicketsAfterHours: updateData.autoDeleteTicketsAfterHours || 24,
                                 },
                         });
                 } else {
@@ -691,10 +723,78 @@ app.get('/', (_req, res) => {
         res.json({ ok: true });
 });
 
+// Background scheduler for token reset and auto-delete
+async function checkTokenReset() {
+        try {
+                const settings = await prisma.systemSettings.findFirst();
+                if (!settings) return;
+
+                const now = new Date();
+                const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const lastResetDate = new Date(settings.lastResetDate);
+                const daysSinceReset = Math.floor((now.getTime() - lastResetDate.getTime()) / (1000 * 60 * 60 * 24));
+
+                if (currentTime === settings.tokenResetTime && daysSinceReset >= 1) {
+                        console.log(`[Token Reset] Resetting daily token counter to start from ${settings.autoIncrementStart} at ${currentTime}`);
+                        await prisma.systemSettings.update({
+                                where: { id: settings.id },
+                                data: {
+                                        currentDailyToken: settings.autoIncrementStart - 1,
+                                        lastResetDate: now,
+                                },
+                        });
+                }
+        } catch (err) {
+                console.error('[Token Reset] Error:', err);
+        }
+}
+
+async function checkAutoDelete() {
+        try {
+                const settings = await prisma.systemSettings.findFirst();
+                if (!settings) return;
+
+                const cutoffDate = new Date();
+                cutoffDate.setHours(cutoffDate.getHours() - settings.autoDeleteTicketsAfterHours);
+
+                const allTickets = await prisma.ticket.findMany({
+                        select: { id: true, token: true, registrationDate: true, createdAt: true },
+                });
+
+                const ticketsToDelete = allTickets.filter(ticket => {
+                        const dateToCheck = ticket.registrationDate || ticket.createdAt;
+                        return dateToCheck < cutoffDate;
+                });
+
+                if (ticketsToDelete.length > 0) {
+                        console.log(`[Auto-Delete] Deleting ${ticketsToDelete.length} old tickets`);
+                        await prisma.ticket.deleteMany({
+                                where: {
+                                        id: {
+                                                in: ticketsToDelete.map(t => t.id),
+                                        },
+                                },
+                        });
+                        await broadcastSnapshot();
+                }
+        } catch (err) {
+                console.error('[Auto-Delete] Error:', err);
+        }
+}
+
+function startBackgroundScheduler() {
+        setInterval(async () => {
+                await checkTokenReset();
+                await checkAutoDelete();
+        }, 60000);
+        console.log('[Background Scheduler] Started - checking every minute');
+}
+
 seedZonesAndRooms().finally(() => {
         app.listen(PORT, () => {
                 // eslint-disable-next-line no-console
                 console.log(`ED-Q API listening on http://localhost:${PORT}`);
+                startBackgroundScheduler();
         });
 });
 

@@ -19,6 +19,7 @@
   "dependencies": {
     "@types/papaparse": "^5.5.0",
     "papaparse": "^5.5.3",
+    "pdf-parse": "^2.4.5",
     "react-dropzone": "^14.3.8"
   }
 }

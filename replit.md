@@ -9,6 +9,13 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Completed Display Board Integration with System Settings
+  - **Display Board Workflow**: Added workflow for web-display app running on port 3001
+  - **Dynamic Configuration**: Display board fetches system settings from API on load
+  - **Hospital Branding**: Display board header shows configured hospital name instead of hardcoded "Emergency Department"
+  - **Real-time Updates**: Display board uses SSE for live queue updates with configured settings
+  - **Port Change**: Updated display board from port 5001 to 3001 (Replit port constraints)
+
 - **2024-11-15**: Completed Settings Feature
   - **Database Schema**: Added SystemSettings table for hospital-wide configuration, extended User table with role enum (ADMIN/DOCTOR/NURSE/RECEPTIONIST) and active status
   - **Settings Page**: Three-tab interface (Zones & Rooms, System Settings, User Management) with modal forms for create/edit operations

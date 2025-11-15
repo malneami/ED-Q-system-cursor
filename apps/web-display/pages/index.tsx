@@ -106,6 +106,19 @@ export default function Display() {
                 return () => clearInterval(i);
         }, []);
 
+        // Periodic page reload based on system settings to refresh configuration and prevent memory leaks
+        useEffect(() => {
+                if (!systemSettings) return;
+                // Only enable auto-refresh if displayRefreshRate is configured (greater than 0)
+                if (systemSettings.displayRefreshRate <= 0) return;
+                
+                const refreshInterval = setInterval(() => {
+                        window.location.reload();
+                }, systemSettings.displayRefreshRate);
+                
+                return () => clearInterval(refreshInterval);
+        }, [systemSettings]);
+
         const zones = useMemo(() => {
                 const set = new Set<string>([
                         ...Object.keys(snapshot.waitingByZone || {}),

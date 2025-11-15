@@ -18,9 +18,10 @@ Migrated from Vercel to Replit on November 14, 2024.
     - **Patient Count Badges**: Real-time count badges on all sections (Waiting, Now Calling, zones)
     - **Connection Status**: Live/Disconnected indicator with animated green/red dot
     - **Enhanced Now Calling**: Larger cards with pulse animation for newly called patients, 6xl token numbers
+    - **CTAS Color Coding**: Patient cards dynamically colored by triage level (CTAS 1=red, 2=orange, 3=yellow, 4=green, 5=blue) with prominent CTAS badge
     - **Zone Cards**: Improved spacing, larger headings (text-2xl), separate waiting/next-up counts
-    - **Color Coding**: Purple theme for triage waiting, blue theme for active calls, gradient backgrounds
-    - **Smooth Animations**: Pulse effect on new calls, hover effects, fade transitions
+    - **Color Theme**: Purple for triage waiting, CTAS-appropriate colors for active calls, gradient backgrounds
+    - **Smooth Animations**: Scale+pulse effect on new calls (limited to 3 iterations), hover effects, fade transitions
   - **All Features Preserved**: SSE real-time updates, fullscreen mode, sound controls, clock, hospital name from settings
   - **Simplified Architecture**: Removed separate web-display workflow - everything accessible from single admin portal
 

@@ -66,6 +66,15 @@ export default function Triage() {
     }
   }, [queueData, fetchPretriageQueue]);
 
+  useEffect(() => {
+    const validIds = new Set(pretriage.map(t => t.id));
+    const currentSelection = Array.from(selectedIds);
+    const staleIds = currentSelection.filter(id => !validIds.has(id));
+    if (staleIds.length > 0) {
+      setSelectedIds(new Set(currentSelection.filter(id => validIds.has(id))));
+    }
+  }, [pretriage]);
+
   function suggestZoneIdForCtas(ctas?: number): string | undefined {
     if (!ctas) return undefined;
     const byName = (n: string) => zones.find((z) => z.name.toLowerCase().includes(n))?.id;

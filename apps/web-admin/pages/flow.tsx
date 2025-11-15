@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage } from '../components';
+import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, Checkbox, BulkActionsToolbar } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
 
 type Zone = { id: string; name: string };
@@ -19,6 +19,8 @@ export default function FlowBoard() {
   const [transferTo, setTransferTo] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkTransferZone, setBulkTransferZone] = useState<string | null>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -46,6 +48,8 @@ export default function FlowBoard() {
 
   useEffect(() => {
     fetchQueue();
+    setSelectedIds(new Set());
+    setBulkTransferZone(null);
   }, [selectedZone, fetchQueue]);
 
   useEffect(() => {
@@ -53,6 +57,15 @@ export default function FlowBoard() {
       fetchQueue();
     }
   }, [queueData, fetchQueue]);
+
+  useEffect(() => {
+    const validIds = new Set(queue.map(({ ticket }) => ticket?.id).filter(Boolean));
+    const currentSelection = Array.from(selectedIds);
+    const staleIds = currentSelection.filter(id => !validIds.has(id));
+    if (staleIds.length > 0) {
+      setSelectedIds(new Set(currentSelection.filter(id => validIds.has(id))));
+    }
+  }, [queue]);
 
   const zoneRooms = useMemo(() => rooms.filter((r) => r.zoneId === selectedZone), [rooms, selectedZone]);
 
@@ -172,6 +185,99 @@ export default function FlowBoard() {
     return `ctas${ctas}` as any;
   };
 
+  const handleSelectAll = () => {
+    if (selectedIds.size === queue.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(queue.map(({ ticket }) => ticket.id)));
+    }
+  };
+
+  const handleSelectOne = (id: string) => {
+    const newSelection = new Set(selectedIds);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedIds(newSelection);
+  };
+
+  const handleBulkTransfer = async () => {
+    if (!bulkTransferZone) {
+      setError('Please select a destination zone for bulk transfer');
+      return;
+    }
+
+    setProcessing('bulk-transfer');
+    setError('');
+
+    try {
+      const selectedTickets = Array.from(selectedIds);
+      
+      const results = await Promise.all(
+        selectedTickets.map(async (ticketId) => {
+          const res = await fetch(`${apiBase}/tickets/${ticketId}/transfer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ toZoneId: bulkTransferZone }),
+          });
+          
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Failed to transfer ticket ${ticketId}`);
+          }
+          
+          return ticketId;
+        })
+      );
+
+      setStatus(`✅ ${results.length} patients transferred successfully`);
+      setTimeout(() => setStatus(''), 3000);
+      setSelectedIds(new Set());
+      setBulkTransferZone(null);
+      await fetchQueue();
+    } catch (err: any) {
+      setError(err.message || 'Bulk transfer failed');
+    } finally {
+      setProcessing('');
+    }
+  };
+
+  const handleBulkComplete = async () => {
+    setProcessing('bulk-complete');
+    setError('');
+
+    try {
+      const selectedTickets = Array.from(selectedIds);
+      
+      const results = await Promise.all(
+        selectedTickets.map(async (ticketId) => {
+          const res = await fetch(`${apiBase}/tickets/${ticketId}/complete`, { method: 'POST' });
+          
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Failed to complete ticket ${ticketId}`);
+          }
+          
+          return ticketId;
+        })
+      );
+
+      setStatus(`✅ ${results.length} patients marked complete`);
+      setTimeout(() => setStatus(''), 3000);
+      setSelectedIds(new Set());
+      await fetchQueue();
+    } catch (err: any) {
+      setError(err.message || 'Bulk complete failed');
+    } finally {
+      setProcessing('');
+    }
+  };
+
+  const isAllSelected = queue.length > 0 && selectedIds.size === queue.length;
+  const isSomeSelected = selectedIds.size > 0 && selectedIds.size < queue.length;
+
   if (loading) {
     return (
       <Layout title="Flow Board">
@@ -242,6 +348,14 @@ export default function FlowBoard() {
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
+                  <th className="px-6 py-3 text-left">
+                    <Checkbox
+                      checked={isAllSelected}
+                      indeterminate={isSomeSelected}
+                      onChange={handleSelectAll}
+                      aria-label="Select all patients"
+                    />
+                  </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Token
                   </th>
@@ -261,7 +375,14 @@ export default function FlowBoard() {
               </thead>
               <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 {queue.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <tr key={idx} className={`transition-colors ${selectedIds.has(row.ticket?.id) ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <Checkbox
+                        checked={selectedIds.has(row.ticket?.id)}
+                        onChange={() => handleSelectOne(row.ticket?.id)}
+                        aria-label={`Select patient ${row.ticket?.token}`}
+                      />
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="font-semibold text-gray-900 dark:text-white">
                         {row.ticket?.token}
@@ -333,7 +454,7 @@ export default function FlowBoard() {
                 ))}
                 {queue.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                       <div className="flex flex-col items-center">
                         <span className="text-4xl mb-2">📋</span>
                         <p>No patients waiting in this zone</p>
@@ -346,6 +467,58 @@ export default function FlowBoard() {
           </div>
         </Card>
       </div>
+
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-40 animate-slide-up">
+          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg shadow-lg border border-gray-200 dark:border-gray-600 p-4 flex items-center space-x-4">
+            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bulk Transfer:
+            </div>
+            <select
+              value={bulkTransferZone || ''}
+              onChange={(e) => setBulkTransferZone(e.target.value || null)}
+              className="block px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-800 dark:text-white text-sm"
+            >
+              <option value="">Select zone</option>
+              {zones.filter(z => z.id !== selectedZone).map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <BulkActionsToolbar
+        selectedCount={selectedIds.size}
+        totalCount={queue.length}
+        actions={[
+          {
+            label: 'Transfer',
+            icon: (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+            ),
+            onClick: handleBulkTransfer,
+            variant: 'primary',
+            disabled: !bulkTransferZone || processing === 'bulk-transfer',
+          },
+          {
+            label: 'Complete',
+            icon: (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            ),
+            onClick: handleBulkComplete,
+            variant: 'secondary',
+            disabled: processing === 'bulk-complete',
+          },
+        ]}
+        onClearSelection={() => setSelectedIds(new Set())}
+      />
     </Layout>
   );
 }

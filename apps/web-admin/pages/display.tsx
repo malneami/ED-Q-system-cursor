@@ -29,6 +29,7 @@ export default function DisplayBoard() {
   const prevCalledRef = useRef<Set<string>>(new Set());
   const announcedTokensRef = useRef<Set<string>>(new Set());
   const recentCalledTsRef = useRef<Record<string, number>>({});
+  const recentlyCalledHistoryRef = useRef<DisplayToken[]>([]);
   const [, forceTick] = useState(0);
   const lastPayloadRef = useRef<string>('');
   const [clock, setClock] = useState<string>('');
@@ -76,7 +77,11 @@ export default function DisplayBoard() {
             recentCalledTsRef.current[tok] = now;
             announcedTokensRef.current.add(tok);
           }
-          handleNewCall(data.nowCalling.filter(c => newlyCalled.includes(c.token)));
+          const newCalledTokens = data.nowCalling.filter(c => newlyCalled.includes(c.token));
+          newCalledTokens.forEach(token => {
+            recentlyCalledHistoryRef.current = [token, ...recentlyCalledHistoryRef.current.filter(t => t.token !== token.token)].slice(0, 3);
+          });
+          handleNewCall(newCalledTokens);
           forceTick((v) => v + 1);
         }
         setSnapshot(data);
@@ -375,69 +380,76 @@ export default function DisplayBoard() {
             )}
           </section>
 
-          {/* Two-column layout: Waiting Queue + Next Up Sidebar */}
-          <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
-            {/* Left: Waiting Queue (Compact) */}
-            <section className="xl:col-span-3 space-y-4">
-              {/* Waiting for Triage */}
-              <div className="bg-gradient-to-br from-purple-900/30 to-purple-800/20 rounded-xl p-5 border-2 border-purple-700/30">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-2xl font-bold">Waiting for Triage</h3>
-                  <span className="text-xl font-bold bg-purple-600 px-4 py-1.5 rounded-full">{totalWaiting}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {snapshot.waitingForTriage.slice(0, 40).map((t) => (
-                    <TokenCompact key={t} value={t} />
-                  ))}
-                  {snapshot.waitingForTriage.length === 0 && (
-                    <div className="text-gray-500 text-lg">No tokens waiting</div>
-                  )}
-                </div>
+          {/* Narrow Right Sidebar with 3 sections */}
+          <aside className="fixed right-6 top-32 w-72 space-y-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
+            {/* Waiting for Triage */}
+            <div className="bg-gradient-to-br from-purple-900/40 to-purple-800/30 rounded-xl p-4 border-2 border-purple-700/40 shadow-lg">
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="text-lg font-bold text-purple-300">Waiting Triage</h3>
+                <span className="text-sm font-bold bg-purple-600 px-3 py-1 rounded-full">{totalWaiting}</span>
               </div>
-
-              {/* Zone Queues (Compact) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {zones.map((z) => {
-                  const waitingCount = (snapshot.waitingByZone[z] || []).length;
-                  return (
-                    <div key={z} className="bg-gray-800/50 rounded-xl p-4 border-2 border-gray-700/40">
-                      <div className="flex justify-between items-center mb-3">
-                        <h4 className="text-xl font-bold text-blue-300">{z}</h4>
-                        <span className="text-lg font-bold bg-gray-700 px-3 py-1 rounded-full">{waitingCount}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2 min-h-[2.5rem]">
-                        {(snapshot.waitingByZone[z] || []).slice(0, 20).map((t) => (
-                          <TokenCompact key={z + t} value={t} />
-                        ))}
-                        {waitingCount === 0 && (
-                          <div className="text-gray-600 text-base">—</div>
-                        )}
-                      </div>
+              <div className="space-y-2">
+                {snapshot.waitingForTriage.length > 0 && (
+                  <div className="bg-purple-600 rounded-lg p-3 shadow-md">
+                    <div className="text-xs text-purple-200 mb-1">Next</div>
+                    <div className="text-3xl font-black text-center text-white tracking-wider">
+                      {snapshot.waitingForTriage[0]}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {snapshot.waitingForTriage.slice(1, 13).map((t) => (
+                    <div key={t} className="bg-gray-700 rounded px-2 py-1 text-sm font-bold">
+                      {t}
+                    </div>
+                  ))}
+                </div>
+                {snapshot.waitingForTriage.length === 0 && (
+                  <div className="text-gray-500 text-sm text-center py-4">No tokens</div>
+                )}
               </div>
-            </section>
+            </div>
 
-            {/* Right: Next Up Sidebar */}
-            <aside className="xl:col-span-1 bg-gradient-to-br from-green-900/30 to-green-800/20 rounded-xl p-5 border-2 border-green-700/30 h-fit sticky top-6">
-              <h3 className="text-2xl font-bold mb-4 text-green-300">Next Up</h3>
-              <p className="text-gray-400 text-xs mb-4 uppercase tracking-wide">Ready to be called</p>
-              <div className="space-y-3">
+            {/* Recently Called */}
+            <div className="bg-gradient-to-br from-blue-900/40 to-blue-800/30 rounded-xl p-4 border-2 border-blue-700/40 shadow-lg">
+              <h3 className="text-lg font-bold text-blue-300 mb-3">Recently Called</h3>
+              <div className="space-y-2">
+                {recentlyCalledHistoryRef.current.map((token, idx) => (
+                  <div
+                    key={token.token + idx}
+                    className="bg-blue-800/50 rounded-lg p-3 border border-blue-600/30"
+                  >
+                    <div className="text-2xl font-black text-white">{token.token}</div>
+                    <div className="text-xs text-blue-200 mt-1">
+                      {token.zoneName && `→ ${token.zoneName}`}
+                      {token.roomCode && ` ${token.roomCode}`}
+                    </div>
+                  </div>
+                ))}
+                {recentlyCalledHistoryRef.current.length === 0 && (
+                  <div className="text-gray-500 text-sm text-center py-4">No history</div>
+                )}
+              </div>
+            </div>
+
+            {/* Next Up */}
+            <div className="bg-gradient-to-br from-green-900/40 to-green-800/30 rounded-xl p-4 border-2 border-green-700/40 shadow-lg">
+              <h3 className="text-lg font-bold text-green-300 mb-3">Next Up</h3>
+              <div className="space-y-2">
                 {nextUpOverall.map((t, idx) => (
                   <div
                     key={t + idx}
-                    className="bg-gradient-to-br from-green-600 to-green-700 rounded-xl p-4 shadow-lg border-2 border-green-500/50 hover:scale-105 transition-transform"
+                    className="bg-gradient-to-br from-green-600 to-green-700 rounded-lg p-3 shadow-md border border-green-500/50"
                   >
-                    <div className="text-5xl font-black text-center text-white tracking-wider">{t}</div>
+                    <div className="text-3xl font-black text-center text-white tracking-wider">{t}</div>
                   </div>
                 ))}
                 {nextUpOverall.length === 0 && (
-                  <div className="text-gray-500 text-center py-8 text-lg">No patients ready</div>
+                  <div className="text-gray-500 text-sm text-center py-4">None ready</div>
                 )}
               </div>
-            </aside>
-          </div>
+            </div>
+          </aside>
         </main>
       </div>
     </Layout>

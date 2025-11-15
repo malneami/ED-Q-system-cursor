@@ -61,6 +61,9 @@ export default function Registration() {
     
     if (!csvFile.name.endsWith('.csv')) {
       setError('Please upload a CSV file (XLSX and PDF support coming soon!)');
+      setParsedData([]);
+      setShowPreview(false);
+      setFile(null);
       return;
     }
     
@@ -77,10 +80,14 @@ export default function Registration() {
           .map(row => ({
             mrn: String(row.mrn).trim(),
             name: String(row.name).trim(),
-          }));
+          }))
+          .filter(p => p.mrn && p.name);
         
         if (patients.length === 0) {
-          setError('No valid patient data found. CSV must have "mrn" and "name" columns.');
+          setError('No valid patient data found. CSV must have "mrn" and "name" columns with valid values.');
+          setParsedData([]);
+          setShowPreview(false);
+          setFile(null);
           return;
         }
         
@@ -90,6 +97,9 @@ export default function Registration() {
       },
       error: (error) => {
         setError(`CSV parsing failed: ${error.message}`);
+        setParsedData([]);
+        setShowPreview(false);
+        setFile(null);
       },
     });
   }, []);
@@ -107,6 +117,7 @@ export default function Registration() {
     
     setLoading(true);
     setError('');
+    setStatus('');
     
     try {
       const res = await fetch(`${apiBase}/tickets/bulk`, {
@@ -122,7 +133,16 @@ export default function Registration() {
       
       const data = await res.json();
       setCreated(data.created || []);
-      setStatus(`✅ Successfully created ${data.created?.length ?? 0} tokens!`);
+      
+      if (data.failureCount > 0) {
+        const failureDetails = data.failed.map((f: any) => 
+          `Row ${f.row}: ${f.mrn} - ${f.error}`
+        ).join(', ');
+        setStatus(`⚠️ Created ${data.success} tokens. ${data.failureCount} failed: ${failureDetails}`);
+      } else {
+        setStatus(`✅ Successfully created ${data.success} token${data.success !== 1 ? 's' : ''}!`);
+      }
+      
       setParsedData([]);
       setShowPreview(false);
       setFile(null);

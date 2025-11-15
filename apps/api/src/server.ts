@@ -204,8 +204,24 @@ app.post('/tickets/bulk', async (req, res) => {
 
         try {
                 const created = [];
+                const failed = [];
                 
-                for (const patient of patients) {
+                for (let i = 0; i < patients.length; i++) {
+                        const patient = patients[i];
+                        
+                        const mrn = patient.mrn ? String(patient.mrn).trim() : '';
+                        const name = patient.name ? String(patient.name).trim() : '';
+                        
+                        if (!mrn || !name) {
+                                failed.push({
+                                        row: i + 1,
+                                        mrn: mrn || '(empty)',
+                                        name: name || '(empty)',
+                                        error: 'MRN and name are required',
+                                });
+                                continue;
+                        }
+                        
                         try {
                                 const result = await prisma.$transaction(async (tx) => {
                                         let settings = await tx.systemSettings.findFirst();
@@ -236,8 +252,8 @@ app.post('/tickets/bulk', async (req, res) => {
                                         const ticket = await tx.ticket.create({
                                                 data: {
                                                         token,
-                                                        mrn: patient.mrn,
-                                                        name: patient.name,
+                                                        mrn,
+                                                        name,
                                                         status: 'pretriage',
                                                         registrationDate: new Date(),
                                                 },
@@ -248,12 +264,24 @@ app.post('/tickets/bulk', async (req, res) => {
 
                                 created.push(result);
                         } catch (err: any) {
-                                console.error(`Failed to create ticket for ${patient.mrn}:`, err);
+                                console.error(`Failed to create ticket for ${mrn}:`, err);
+                                failed.push({
+                                        row: i + 1,
+                                        mrn,
+                                        name,
+                                        error: err.message || 'Creation failed',
+                                });
                         }
                 }
 
                 await broadcastSnapshot();
-                return res.json({ created, total: patients.length, success: created.length });
+                return res.json({ 
+                        created, 
+                        failed,
+                        total: patients.length, 
+                        success: created.length,
+                        failureCount: failed.length,
+                });
         } catch (e: any) {
                 return res.status(400).json({ error: e?.message || 'bulk create failed' });
         }

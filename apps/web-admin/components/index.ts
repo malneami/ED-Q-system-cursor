@@ -4,6 +4,8 @@ export { Input } from './Input';
 export { Select } from './Select';
 export { Badge } from './Badge';
 export { SearchBar } from './ui/SearchBar';
+export { Checkbox } from './ui/Checkbox';
+export { BulkActionsToolbar } from './ui/BulkActionsToolbar';
 export { Layout } from './Layout';
 export { Loading, Spinner } from './Loading';
 export { ErrorBoundary, ErrorMessage } from './ErrorBoundary';

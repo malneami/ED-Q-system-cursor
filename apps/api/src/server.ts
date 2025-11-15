@@ -194,6 +194,71 @@ app.post('/tickets', async (req, res) => {
         }
 });
 
+// Bulk create tokens from CSV
+app.post('/tickets/bulk', async (req, res) => {
+        const { patients } = req.body ?? {};
+        
+        if (!Array.isArray(patients) || patients.length === 0) {
+                return res.status(400).json({ error: 'patients array is required' });
+        }
+
+        try {
+                const created = [];
+                
+                for (const patient of patients) {
+                        try {
+                                const result = await prisma.$transaction(async (tx) => {
+                                        let settings = await tx.systemSettings.findFirst();
+                                        if (!settings) {
+                                                const autoIncrementStart = 1;
+                                                settings = await tx.systemSettings.create({
+                                                        data: {
+                                                                hospitalName: 'Emergency Department',
+                                                                tokenPrefix: 'ED',
+                                                                autoIncrementStart,
+                                                                displayRefreshRate: 5000,
+                                                                tokenResetTime: '07:00',
+                                                                autoDeleteTicketsAfterHours: 24,
+                                                                currentDailyToken: autoIncrementStart - 1,
+                                                                lastResetDate: new Date(),
+                                                        },
+                                                });
+                                        }
+
+                                        const updatedSettings = await tx.systemSettings.update({
+                                                where: { id: settings.id },
+                                                data: { currentDailyToken: { increment: 1 } },
+                                        });
+
+                                        const tokenNumber = updatedSettings.currentDailyToken;
+                                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
+
+                                        const ticket = await tx.ticket.create({
+                                                data: {
+                                                        token,
+                                                        mrn: patient.mrn,
+                                                        name: patient.name,
+                                                        status: 'pretriage',
+                                                        registrationDate: new Date(),
+                                                },
+                                        });
+
+                                        return ticket;
+                                });
+
+                                created.push(result);
+                        } catch (err: any) {
+                                console.error(`Failed to create ticket for ${patient.mrn}:`, err);
+                        }
+                }
+
+                await broadcastSnapshot();
+                return res.json({ created, total: patients.length, success: created.length });
+        } catch (e: any) {
+                return res.status(400).json({ error: e?.message || 'bulk create failed' });
+        }
+});
+
 // Update ticket (CTAS, destination zone, status)
 app.patch('/tickets/:id', async (req, res) => {
         const id = req.params.id;

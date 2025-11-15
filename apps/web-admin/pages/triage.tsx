@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, SearchBar } from '../components';
+import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, SearchBar, Checkbox, BulkActionsToolbar } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
 
 type Zone = { id: string; name: string };
@@ -25,6 +25,9 @@ export default function Triage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [processing, setProcessing] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkCtas, setBulkCtas] = useState<number | null>(null);
+  const [bulkZone, setBulkZone] = useState<string | null>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -123,6 +126,70 @@ export default function Triage() {
     return `ctas${ctas}` as any;
   };
 
+  const handleSelectAll = () => {
+    if (selectedIds.size === filteredPretriage.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredPretriage.map(t => t.id)));
+    }
+  };
+
+  const handleSelectOne = (id: string) => {
+    const newSelection = new Set(selectedIds);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedIds(newSelection);
+  };
+
+  const handleBulkAssign = async () => {
+    if (!bulkCtas || !bulkZone) {
+      setError('Please select CTAS level and destination zone for bulk assignment');
+      return;
+    }
+
+    setProcessing('bulk');
+    setError('');
+
+    try {
+      const selectedTickets = Array.from(selectedIds);
+      const zone = zones.find((z) => z.id === bulkZone);
+      
+      const results = await Promise.all(
+        selectedTickets.map(async (id) => {
+          const res = await fetch(`${apiBase}/tickets/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ctasLevel: bulkCtas, destinationZoneId: zone?.id }),
+          });
+          
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Failed to triage ticket ${id}`);
+          }
+          
+          return id;
+        })
+      );
+
+      setStatus(`✅ ${results.length} patients triaged successfully`);
+      setTimeout(() => setStatus(''), 3000);
+      setSelectedIds(new Set());
+      setBulkCtas(null);
+      setBulkZone(null);
+      await fetchPretriageQueue();
+    } catch (err: any) {
+      setError(err.message || 'Bulk triage failed');
+    } finally {
+      setProcessing('');
+    }
+  };
+
+  const isAllSelected = filteredPretriage.length > 0 && selectedIds.size === filteredPretriage.length;
+  const isSomeSelected = selectedIds.size > 0 && selectedIds.size < filteredPretriage.length;
+
   if (loading) {
     return (
       <Layout title="Triage">
@@ -175,6 +242,14 @@ export default function Triage() {
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead className="bg-gray-50 dark:bg-gray-700/50">
               <tr>
+                <th className="px-6 py-3 text-left">
+                  <Checkbox
+                    checked={isAllSelected}
+                    indeterminate={isSomeSelected}
+                    onChange={handleSelectAll}
+                    aria-label="Select all patients"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                   Token
                 </th>
@@ -197,7 +272,14 @@ export default function Triage() {
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
               {filteredPretriage.map((t) => (
-                <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tr key={t.id} className={`transition-colors ${selectedIds.has(t.id) ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <Checkbox
+                      checked={selectedIds.has(t.id)}
+                      onChange={() => handleSelectOne(t.id)}
+                      aria-label={`Select patient ${t.token}`}
+                    />
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className="font-semibold text-gray-900 dark:text-white">{t.token}</span>
                   </td>
@@ -270,7 +352,7 @@ export default function Triage() {
               ))}
               {filteredPretriage.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     <div className="flex flex-col items-center">
                       <span className="text-4xl mb-2">{searchQuery ? '🔍' : '📋'}</span>
                       <p>{searchQuery ? 'No matches found' : 'No patients in pretriage'}</p>
@@ -285,6 +367,59 @@ export default function Triage() {
           </table>
         </div>
       </Card>
+
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-40 animate-slide-up">
+          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg shadow-lg border border-gray-200 dark:border-gray-600 p-4 flex items-center space-x-4">
+            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bulk Assign:
+            </div>
+            <select
+              value={bulkCtas || ''}
+              onChange={(e) => setBulkCtas(Number(e.target.value) || null)}
+              className="block px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-800 dark:text-white text-sm"
+            >
+              <option value="">Select CTAS</option>
+              {CTAS_OPTIONS.slice(1).map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={bulkZone || ''}
+              onChange={(e) => setBulkZone(e.target.value || null)}
+              className="block px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-800 dark:text-white text-sm"
+            >
+              <option value="">Select zone</option>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <BulkActionsToolbar
+        selectedCount={selectedIds.size}
+        totalCount={filteredPretriage.length}
+        actions={[
+          {
+            label: 'Assign CTAS & Zone',
+            icon: (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+            ),
+            onClick: handleBulkAssign,
+            variant: 'primary',
+            disabled: !bulkCtas || !bulkZone || processing === 'bulk',
+          },
+        ]}
+        onClearSelection={() => setSelectedIds(new Set())}
+      />
     </Layout>
   );
 }

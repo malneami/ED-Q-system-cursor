@@ -127,7 +127,7 @@ Migrated from Vercel to Replit on November 14, 2024.
 
 ### Active Workflows
 1. **api**: Runs the Express backend (`npm run dev:api`)
-2. **web-admin**: Runs the admin dashboard (`npm run dev:admin`)
+2. **web-admin**: Runs the admin dashboard with integrated display board (`npm run dev:admin`)
 
 ### Commands
 - `npm run dev:api`: Start API server with hot reload

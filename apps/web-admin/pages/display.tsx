@@ -113,17 +113,6 @@ export default function DisplayBoard() {
     return () => clearInterval(i);
   }, []);
 
-  useEffect(() => {
-    if (!systemSettings) return;
-    if (systemSettings.displayRefreshRate <= 0) return;
-    
-    const refreshInterval = setInterval(() => {
-      window.location.reload();
-    }, systemSettings.displayRefreshRate);
-    
-    return () => clearInterval(refreshInterval);
-  }, [systemSettings]);
-
   const zones = useMemo(() => {
     const set = new Set<string>([
       ...Object.keys(snapshot.waitingByZone || {}),
@@ -285,6 +274,7 @@ export default function DisplayBoard() {
 
   const totalWaiting = snapshot.waitingForTriage.length;
   const totalCalling = snapshot.nowCalling.length;
+  const mostRecentCall = snapshot.nowCalling.length > 0 ? snapshot.nowCalling[0] : null;
 
   return (
     <Layout title="📺 Display Board">
@@ -319,69 +309,70 @@ export default function DisplayBoard() {
         </header>
         
         <main className="p-6 space-y-6">
-          {/* NOW CALLING - Large Prominent Section at Top */}
+          {/* NOW CALLING - Single Large Prominent Card */}
           <section className="bg-gradient-to-br from-blue-900/50 to-blue-800/40 rounded-2xl p-8 border-2 border-blue-600/50 shadow-2xl">
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex justify-between items-center mb-8">
               <h2 className="text-5xl font-bold tracking-wide">NOW CALLING</h2>
-              <span className="text-4xl font-bold bg-blue-600 px-6 py-3 rounded-2xl shadow-lg">{totalCalling}</span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {snapshot.nowCalling.map((c, idx) => {
-                const ctasColors = getCtasColors(c.ctasLevel);
-                const isRecent = isRecentlyCalled(c.token);
-                return (
-                  <div
-                    key={c.token + idx}
-                    className={`relative flex flex-col gap-4 p-8 rounded-2xl transition-all duration-300 border-4 ${
-                      isRecent
-                        ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl scale-105`
-                        : `${ctasColors.bgMuted} ${ctasColors.border}`
-                    }`}
-                    style={isRecent ? { animation: 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) 3' } : {}}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className={`text-8xl font-black tracking-wider ${ctasColors.text}`}>{c.token}</div>
-                      {c.ctasLevel && (
-                        <div className={`${ctasColors.badge} text-white text-xl font-bold px-4 py-2 rounded-xl shadow-lg`}>
-                          CTAS {c.ctasLevel}
+            {mostRecentCall ? (
+              <div className="max-w-4xl mx-auto">
+                {(() => {
+                  const ctasColors = getCtasColors(mostRecentCall.ctasLevel);
+                  const isRecent = isRecentlyCalled(mostRecentCall.token);
+                  return (
+                    <div
+                      className={`relative flex flex-col gap-6 p-12 rounded-3xl transition-all duration-300 border-4 ${
+                        isRecent
+                          ? `${ctasColors.bg} ring-4 ${ctasColors.ring} shadow-2xl`
+                          : `${ctasColors.bgMuted} ${ctasColors.border}`
+                      }`}
+                      style={isRecent ? { animation: 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) 3' } : {}}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className={`text-9xl font-black tracking-wider ${ctasColors.text}`}>
+                          {mostRecentCall.token}
                         </div>
-                      )}
-                    </div>
-                    <div className="border-t-2 border-white/20 pt-4">
-                      <div className="text-xs text-gray-300 uppercase tracking-wider mb-2 font-semibold">Destination</div>
-                      <div className="text-4xl font-bold leading-tight">
-                        {c.zoneName ?? '—'}
-                        {c.zoneNameAr && (
-                          <span className="block text-3xl text-gray-200 font-semibold mt-2 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
-                            {c.zoneNameAr}
-                          </span>
+                        {mostRecentCall.ctasLevel && (
+                          <div className={`${ctasColors.badge} text-white text-2xl font-bold px-6 py-3 rounded-2xl shadow-lg`}>
+                            CTAS {mostRecentCall.ctasLevel}
+                          </div>
                         )}
                       </div>
-                      {(c.roomCode || c.roomCodeAr) && (
-                        <div className="text-3xl font-semibold text-blue-200 mt-3">
-                          {c.roomCode && `Room ${c.roomCode}`}
-                          {c.roomCodeAr && (
-                            <span className="block text-2xl mt-1 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
-                              غرفة {c.roomCodeAr}
+                      <div className="border-t-2 border-white/20 pt-6">
+                        <div className="text-sm text-gray-300 uppercase tracking-wider mb-3 font-semibold">Destination</div>
+                        <div className="text-5xl font-bold leading-tight">
+                          {mostRecentCall.zoneName ?? '—'}
+                          {mostRecentCall.zoneNameAr && (
+                            <span className="block text-4xl text-gray-200 font-semibold mt-3 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
+                              {mostRecentCall.zoneNameAr}
                             </span>
                           )}
                         </div>
-                      )}
+                        {(mostRecentCall.roomCode || mostRecentCall.roomCodeAr) && (
+                          <div className="text-4xl font-semibold text-blue-200 mt-4">
+                            {mostRecentCall.roomCode && `Room ${mostRecentCall.roomCode}`}
+                            {mostRecentCall.roomCodeAr && (
+                              <span className="block text-3xl mt-2 leading-relaxed" dir="rtl" style={{ fontFamily: 'Arial, sans-serif' }}>
+                                غرفة {mostRecentCall.roomCodeAr}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => manualReplay(mostRecentCall)}
+                        className="absolute top-4 right-4 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
+                        title="Replay announcement"
+                      >
+                        <span className="text-2xl">🔊</span>
+                      </button>
                     </div>
-                    <button
-                      onClick={() => manualReplay(c)}
-                      className="absolute top-3 right-3 p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
-                      title="Replay announcement"
-                    >
-                      <span className="text-xl">🔊</span>
-                    </button>
-                  </div>
-                );
-              })}
-              {snapshot.nowCalling.length === 0 && (
-                <div className="col-span-full text-gray-500 text-3xl text-center py-16">No active calls</div>
-              )}
-            </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div className="text-gray-500 text-3xl text-center py-16">No active calls</div>
+            )}
           </section>
 
           {/* Two-column layout: Waiting Queue + Next Up Sidebar */}

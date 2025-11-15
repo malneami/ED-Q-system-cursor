@@ -9,6 +9,13 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Fixed Display Board Stability and Single-Patient Focus
+  - **Removed Auto-Refresh**: Eliminated automatic page reload feature that was causing disruptive "close/reopen" behavior
+  - **SSE-Only Updates**: Display board now relies entirely on Server-Sent Events for smooth, real-time updates
+  - **Single Patient Display**: NOW CALLING shows only ONE patient at a time (the most recent call) for maximum clarity
+  - **Even Larger Text**: Token number increased to text-9xl (10rem), destination to text-5xl for better visibility
+  - **Stable Connection**: No more page reloads - display stays connected continuously via SSE
+
 - **2024-11-15**: Redesigned Display Board with Improved Layout
   - **Large NOW CALLING Section**: Moved to top with full-width prominence, 8xl token numbers (very large for visibility)
   - **One-Time Announcements**: Voice/chime plays once per patient call (tracked via announcedTokensRef)
@@ -17,7 +24,6 @@ Migrated from Vercel to Replit on November 14, 2024.
   - **Compact Waiting Queue**: Left section (70% width) with smaller tokens for space efficiency
   - **Better Arabic TTS**: Slower speech rate (0.85) for clearer pronunciation, proper Arial font for Arabic text
   - **Visual Hierarchy**: Blue for NOW CALLING, green for Next Up, purple for triage, CTAS color coding
-  - **Responsive Layout**: 3-column NOW CALLING on xl screens, 2 on md, 1 on mobile
   - **User Experience**: More human-friendly design with better spacing, gradients, and visual clarity
 
 - **2024-11-15**: Added Arabic Language Support

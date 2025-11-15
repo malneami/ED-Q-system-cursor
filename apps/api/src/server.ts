@@ -19,6 +19,9 @@ const sseClients: SSEClient[] = [];
 const NEXT_UP_COUNT = 5;
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
 
+// Multer setup for file uploads
+const upload = multer({ storage: multer.memoryStorage() });
+
 // Seed zones/rooms on first run
 async function seedZonesAndRooms(): Promise<void> {
         const existing = await prisma.zone.count();
@@ -287,6 +290,62 @@ app.post('/tickets/bulk', async (req, res) => {
         }
 });
 
+// Parse PDF and extract patient data
+app.post('/tickets/parse-pdf', upload.single('file'), async (req, res) => {
+        let parser: any = null;
+        try {
+                if (!req.file) {
+                        return res.status(400).json({ error: 'No PDF file uploaded' });
+                }
+
+                const { PDFParse } = await import('pdf-parse');
+                const pdfBuffer = req.file.buffer;
+                parser = new PDFParse({ data: pdfBuffer });
+                const result = await parser.getText();
+                const text = result.text;
+
+                const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+                
+                const patients = [];
+                const seen = new Set<string>();
+
+                const mrnPattern = /^\d{2}-\d{2}-\d{2}--$/;
+                
+                for (let i = 0; i < lines.length - 1; i++) {
+                        const line = lines[i];
+                        
+                        if (mrnPattern.test(line)) {
+                                const mrn = line;
+                                const name = lines[i + 1];
+                                
+                                if (name && !seen.has(mrn) && !/^(MALE|FEMALE|Sex|Patient|MR|End|Age)/i.test(name)) {
+                                        seen.add(mrn);
+                                        patients.push({ mrn, name });
+                                }
+                        }
+                }
+
+                if (patients.length === 0) {
+                        return res.status(400).json({ 
+                                error: 'No valid patient data found in PDF. Expected format: "MR No. : <value>" and "Patient name : <value>"' 
+                        });
+                }
+
+                return res.json({ patients, count: patients.length });
+        } catch (e: any) {
+                console.error('PDF parsing error:', e);
+                return res.status(400).json({ error: e?.message || 'PDF parsing failed' });
+        } finally {
+                if (parser) {
+                        try {
+                                await parser.destroy();
+                        } catch (err) {
+                                console.error('Error destroying PDF parser:', err);
+                        }
+                }
+        }
+});
+
 // Update ticket (CTAS, destination zone, status)
 app.patch('/tickets/:id', async (req, res) => {
         const id = req.params.id;
@@ -495,7 +554,6 @@ app.get('/queues/:zoneId', async (req, res) => {
 });
 
 // Drag-and-drop import (CSV/XLSX/PDF stub) -> bulk token creation
-const upload = multer({ storage: multer.memoryStorage() });
 app.post('/import', upload.single('file'), async (req, res) => {
         if (!req.file) return res.status(400).json({ error: 'file is required' });
         const filename = req.file.originalname.toLowerCase();

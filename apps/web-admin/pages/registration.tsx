@@ -55,12 +55,14 @@ export default function Registration() {
     }
   }
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
-    const csvFile = acceptedFiles[0];
-    if (!csvFile) return;
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    const uploadedFile = acceptedFiles[0];
+    if (!uploadedFile) return;
     
-    if (!csvFile.name.endsWith('.csv')) {
-      setError('Please upload a CSV file (XLSX and PDF support coming soon!)');
+    const fileName = uploadedFile.name.toLowerCase();
+    
+    if (!fileName.endsWith('.csv') && !fileName.endsWith('.pdf')) {
+      setError('Please upload a CSV or PDF file');
       setParsedData([]);
       setShowPreview(false);
       setFile(null);
@@ -68,46 +70,81 @@ export default function Registration() {
     }
     
     setError('');
-    setFile(csvFile);
+    setFile(uploadedFile);
+    setLoading(true);
+    setStatus('Processing file...');
     
-    Papa.parse(csvFile, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const data = results.data as any[];
-        const patients: ParsedPatient[] = data
-          .filter(row => row.mrn && row.name)
-          .map(row => ({
-            mrn: String(row.mrn).trim(),
-            name: String(row.name).trim(),
-          }))
-          .filter(p => p.mrn && p.name);
+    try {
+      if (fileName.endsWith('.csv')) {
+        Papa.parse(uploadedFile, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => {
+            const data = results.data as any[];
+            const patients: ParsedPatient[] = data
+              .filter(row => row.mrn && row.name)
+              .map(row => ({
+                mrn: String(row.mrn).trim(),
+                name: String(row.name).trim(),
+              }))
+              .filter(p => p.mrn && p.name);
+            
+            if (patients.length === 0) {
+              setError('No valid patient data found. CSV must have "mrn" and "name" columns with valid values.');
+              setParsedData([]);
+              setShowPreview(false);
+              setFile(null);
+              setLoading(false);
+              return;
+            }
+            
+            setParsedData(patients);
+            setShowPreview(true);
+            setStatus(`📋 Parsed ${patients.length} patient(s) from CSV`);
+            setLoading(false);
+          },
+          error: (error) => {
+            setError(`CSV parsing failed: ${error.message}`);
+            setParsedData([]);
+            setShowPreview(false);
+            setFile(null);
+            setLoading(false);
+          },
+        });
+      } else if (fileName.endsWith('.pdf')) {
+        const formData = new FormData();
+        formData.append('file', uploadedFile);
         
-        if (patients.length === 0) {
-          setError('No valid patient data found. CSV must have "mrn" and "name" columns with valid values.');
-          setParsedData([]);
-          setShowPreview(false);
-          setFile(null);
-          return;
+        const res = await fetch(`${apiBase}/tickets/parse-pdf`, {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'PDF parsing failed');
         }
         
-        setParsedData(patients);
+        const data = await res.json();
+        setParsedData(data.patients || []);
         setShowPreview(true);
-        setStatus(`📋 Parsed ${patients.length} patient(s) from CSV`);
-      },
-      error: (error) => {
-        setError(`CSV parsing failed: ${error.message}`);
-        setParsedData([]);
-        setShowPreview(false);
-        setFile(null);
-      },
-    });
-  }, []);
+        setStatus(`📋 Parsed ${data.count} patient(s) from PDF`);
+        setLoading(false);
+      }
+    } catch (err: any) {
+      setError(err.message || 'File parsing failed');
+      setParsedData([]);
+      setShowPreview(false);
+      setFile(null);
+      setLoading(false);
+    }
+  }, [apiBase]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
       'text/csv': ['.csv'],
+      'application/pdf': ['.pdf'],
     },
     maxFiles: 1,
   });
@@ -192,7 +229,7 @@ export default function Registration() {
   return (
     <Layout title="Patient Registration">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="Bulk Import - CSV" description="Drag & drop CSV file or click to browse">
+        <Card title="Bulk Import - CSV / PDF" description="Drag & drop CSV or PDF file or click to browse">
           <div
             {...getRootProps()}
             className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
@@ -206,12 +243,12 @@ export default function Registration() {
               <div className="text-4xl">📄</div>
               {isDragActive ? (
                 <p className="text-primary-600 dark:text-primary-400 font-medium">
-                  Drop CSV file here...
+                  Drop file here...
                 </p>
               ) : (
                 <>
                   <p className="text-gray-700 dark:text-gray-300 font-medium">
-                    Drag & drop CSV file here
+                    Drag & drop CSV or PDF file here
                   </p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     or click to browse

@@ -9,6 +9,23 @@ An Emergency Department Queue Management System with:
 Migrated from Vercel to Replit on November 14, 2024.
 
 ## Recent Changes
+- **2024-11-15**: Completed Phase 2 Enhanced Functionality
+  - **Real-time SSE Integration**: Live queue updates with connection indicators across all admin pages
+  - **Search & Filtering**: Debounced SearchBar component with result counters on Triage page
+  - **Bulk Operations**: Multi-select checkboxes, bulk CTAS/zone assignment, bulk transfer/complete with error handling
+  - **Priority Boost System**: 
+    - Database schema with boost metadata (reason, timestamp, user FK)
+    - API validation requiring boost reason
+    - CTAS-preserving priority scoring (bands never overlap)
+    - PriorityBoostModal with accessibility and duplicate prevention
+    - Visual indicators (🔥 badge) for boosted patients
+  - **Keyboard Shortcuts System**:
+    - Global shortcuts: T (Triage), F (Flow), R (Registration), D (Dashboard)
+    - Search focus: / key focuses search on Triage page
+    - Help modal: ? key shows all shortcuts, ESC to close
+    - Smart input detection (disabled in form fields)
+    - Help button in header with categorized shortcuts display
+
 - **2024-11-15**: Completed Phase 1 UI Modernization
   - Installed and configured Tailwind CSS v3 for both web-admin and web-display
   - Created comprehensive reusable component library (Button, Card, Input, Select, Table, Badge, etc.)
@@ -48,19 +65,27 @@ Migrated from Vercel to Replit on November 14, 2024.
 ### Database Schema
 - **Zone**: Emergency department zones (Triage, Acute, etc.)
 - **Room**: Individual rooms within zones
-- **Ticket**: Patient queue tickets
+- **Ticket**: Patient queue tickets with priority boost metadata
+  - manualPriorityBoost: Int (0-100)
+  - manualPriorityBoostReason: String (required when boosting)
+  - manualPriorityBoostedAt: DateTime
+  - manualPriorityBoostedById: String (User FK)
 - **QueueEntry**: Queue positions for tickets in zones
 - **CallEvent**: Audit log of patient calls/transfers
-- **User**: Staff users
+- **User**: Staff users (linked to priority boosts)
 - **AuditLog**: System audit trail
 
 ### Key Features
 1. Patient registration and token generation
-2. CTAS-based priority scoring
+2. CTAS-based priority scoring with manual priority boosts
 3. Multi-zone queue management
 4. Real-time display updates via Server-Sent Events (SSE)
 5. CSV/XLSX/PDF import for bulk registration
 6. Transfer and recall functionality
+7. Bulk operations (assign CTAS/zone, transfer, complete)
+8. Search and filtering with debouncing
+9. Keyboard shortcuts for navigation and productivity
+10. Priority boost system with audit trail
 
 ## Environment Configuration
 

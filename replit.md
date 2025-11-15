@@ -31,7 +31,10 @@ The project is organized as a monorepo:
     - Enhanced "Now Calling" section with pulse animation for new calls, and CTAS color coding (red for CTAS 1, orange for CTAS 2, etc.).
     - Bilingual display support (English and Arabic) with RTL formatting and Arabic TTS.
     - Waiting time estimates for Triage, Fast Track, and Clinic zones based on average patient time.
-- **Settings Feature**: Comprehensive management for zones, rooms, system-wide configurations (hospital name, token prefix), and user management with role assignment (ADMIN, DOCTOR, NURSE, RECEPTIONIST).
+- **Settings Feature**: Comprehensive management for zones, rooms, system-wide configurations (hospital name, token prefix, daily token reset time, auto-delete thresholds), and user management with role assignment (ADMIN, DOCTOR, NURSE, RECEPTIONIST).
+- **Daily Token Reset System**: Automatic daily token counter reset at configurable time (default 7:00 AM) with background scheduler running every minute. Token numbering restarts from configurable start value while preserving existing patients until auto-deleted.
+- **Auto-Delete System**: Configurable automatic deletion of ALL tickets (waiting + completed) after specified hours (default 24 hours). Handles both new tickets (with registrationDate) and legacy tickets (using createdAt as fallback).
+- **Dashboard Alerts**: Warning banner for old uncalled patients from previous days, with metrics showing last reset date and daily token count.
 - **Flow Board**: Two-column layout displaying waiting queue and a dedicated side panel for called patients until completion. Inline CTAS editing for triaged patients.
 - **Priority Boost System**: Allows for manual priority boosting with reasons, timestamping, and user tracking, visually indicated by a flame badge.
 - **Keyboard Shortcuts**: Global shortcuts for navigation and productivity across admin pages.
@@ -45,12 +48,17 @@ The project is organized as a monorepo:
 ### Database Schema
 - **Zone**: Emergency department zones with `nameAr` for Arabic support.
 - **Room**: Individual rooms within zones with `codeAr` for Arabic support.
-- **Ticket**: Patient queue tickets, including fields for `manualPriorityBoost`, `manualPriorityBoostReason`, `manualPriorityBoostedAt`, and `manualPriorityBoostedById`.
+- **Ticket**: Patient queue tickets, including fields for `manualPriorityBoost`, `manualPriorityBoostReason`, `manualPriorityBoostedAt`, `manualPriorityBoostedById`, and `registrationDate` for tracking ticket creation time.
 - **QueueEntry**: Manages patient positions within queues.
 - **CallEvent**: Logs all patient call and transfer actions.
 - **User**: Stores staff user details, including `role` (ADMIN, DOCTOR, NURSE, RECEPTIONIST) and `active` status.
 - **AuditLog**: System audit trail.
-- **SystemSettings**: Stores hospital-wide configurations.
+- **SystemSettings**: Stores hospital-wide configurations including `tokenResetTime`, `autoDeleteTicketsAfterHours`, `currentDailyToken`, and `lastResetDate` for daily token reset and auto-delete functionality.
+
+### Technical Implementation Notes
+- **Atomic Token Generation**: Token issuance uses Prisma transactions with atomic increment operations to prevent duplicate tokens under concurrent load. The `currentDailyToken` field is incremented within a transaction with row-level locking, ensuring thread-safe token generation.
+- **Background Scheduler**: A background job runs every minute to check for daily reset time and auto-delete conditions, ensuring tokens reset at the configured time and old tickets are automatically purged.
+- **Legacy Data Handling**: Auto-delete logic handles both new tickets (with `registrationDate`) and legacy tickets (falling back to `createdAt`) for backward compatibility.
 
 ## External Dependencies
 - **PostgreSQL**: Replit's managed PostgreSQL database.

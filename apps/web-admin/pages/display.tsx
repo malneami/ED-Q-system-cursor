@@ -212,17 +212,23 @@ export default function DisplayBoard() {
     try {
       if (!('speechSynthesis' in window)) return;
       
+      const formattedToken = formatToken(token.token);
       const zoneName = token.zoneNameAr || token.zoneName || '';
       const roomCode = token.roomCodeAr || token.roomCode || '';
       const callCount = token.callCount || 1;
       const isUrgent = token.ctasLevel === 1 || token.ctasLevel === 2;
       
+      // Skip announcement for Triage zone calls (patients are being called FOR triage, not TO a destination)
+      if (zoneName === 'Triage' || zoneName === 'فرز' || zoneName.toLowerCase().includes('triage')) {
+        return;
+      }
+      
       let text = '';
       
       if (callCount === 1) {
-        text = `المريض رقم ${token.token}، توجه إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+        text = `المريض رقم ${formattedToken}، توجه إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
       } else {
-        text = `المريض رقم ${token.token}، يرجى التوجه فوراً إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+        text = `المريض رقم ${formattedToken}، يرجى التوجه فوراً إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
       }
       
       const utterance = new SpeechSynthesisUtterance(text);

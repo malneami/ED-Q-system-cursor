@@ -1,0 +1,25 @@
+{
+  "name": "ed-q-system",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run -w @ed-q/api dev",
+    "dev:display": "npm run -w @ed-q/web-display dev",
+    "dev:admin": "npm run -w @ed-q/web-admin dev"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "devDependencies": {
+    "@types/uuid": "^10.0.0"
+  },
+  "dependencies": {
+    "@types/papaparse": "^5.5.0",
+    "papaparse": "^5.5.3",
+    "pdf-parse": "^2.4.5",
+    "react-dropzone": "^14.3.8"
+  }
+}

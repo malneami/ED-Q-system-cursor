@@ -48,7 +48,7 @@ async function seedZonesAndRooms(): Promise<void> {
 }
 
 async function formatSnapshot(): Promise<DisplaySnapshot> {
-        const [zones, waitingTickets, waitingEntries, calledTickets] = await Promise.all([
+        const [zones, waitingTickets, waitingEntries, calledTicketsWithEvents] = await Promise.all([
                 prisma.zone.findMany(),
                 prisma.ticket.findMany({ where: { status: 'pretriage' }, select: { token: true } }),
                 prisma.queueEntry.findMany({
@@ -57,7 +57,15 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 }),
                 prisma.ticket.findMany({
                         where: { status: 'called' },
-                        include: { currentZone: true, currentRoom: true },
+                        include: { 
+                                currentZone: true, 
+                                currentRoom: true,
+                                callEvents: {
+                                        where: { action: 'call' },
+                                        orderBy: { at: 'desc' },
+                                        take: 1,
+                                },
+                        },
                 }),
         ]);
 
@@ -73,7 +81,13 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 nextUpByZone[z.name] = ranked.slice(0, NEXT_UP_COUNT).map((qe) => qe.ticket.token);
         }
 
-        const nowCalling = calledTickets.map((t) => ({
+        const sortedCalledTickets = calledTicketsWithEvents.sort((a, b) => {
+                const aTime = a.callEvents[0]?.at?.getTime() || 0;
+                const bTime = b.callEvents[0]?.at?.getTime() || 0;
+                return aTime - bTime;
+        });
+
+        const nowCalling = sortedCalledTickets.map((t) => ({
                 token: t.token,
                 zoneName: t.currentZone?.name,
                 zoneNameAr: t.currentZone?.nameAr || undefined,
@@ -934,6 +948,11 @@ app.get('/display/stream', (req, res) => {
                 const idx = sseClients.findIndex((c) => c.id === id);
                 if (idx >= 0) sseClients.splice(idx, 1);
         });
+});
+
+app.get('/debug/snapshot', async (_req, res) => {
+        const snap = await formatSnapshot();
+        res.json(snap);
 });
 
 app.get('/', (_req, res) => {

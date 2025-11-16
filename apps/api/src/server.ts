@@ -950,11 +950,6 @@ app.get('/display/stream', (req, res) => {
         });
 });
 
-app.get('/debug/snapshot', async (_req, res) => {
-        const snap = await formatSnapshot();
-        res.json(snap);
-});
-
 app.get('/', (_req, res) => {
         res.json({ ok: true });
 });

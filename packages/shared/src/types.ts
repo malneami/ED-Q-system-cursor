@@ -62,6 +62,7 @@ export interface DisplayToken {
         roomCode?: string;
         roomCodeAr?: string;
         ctasLevel?: 1 | 2 | 3 | 4 | 5;
+        callCount?: number;
 }
 
 export interface DisplaySnapshot {

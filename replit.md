@@ -43,6 +43,7 @@ The project is organized as a monorepo:
 - **Flow Board**: Two-column layout displaying waiting queue and a dedicated side panel for called patients until completion. Inline CTAS editing for triaged patients.
 - **Priority Boost System**: Allows for manual priority boosting with reasons, timestamping, and user tracking, visually indicated by a flame badge.
 - **Keyboard Shortcuts**: Global shortcuts for navigation and productivity across admin pages.
+- **Voice Diagnostics & Installation Guide**: Comprehensive voice diagnostics page (`/voice-diagnostics`) that detects and lists all available browser TTS voices (Arabic, English, and other languages) with individual test buttons. Includes detailed OS-specific installation guides for Windows 10/11, macOS, and Linux to help users install free high-quality Arabic voice packs. Features progressive disclosure with show/hide toggles for long voice lists, browser compatibility tips, and troubleshooting section.
 
 ### System Design Choices
 - **Real-time Updates**: Extensive use of Server-Sent Events (SSE) for live queue updates across all admin pages and the display board, ensuring smooth, continuous data flow without page reloads.
@@ -58,7 +59,7 @@ The project is organized as a monorepo:
 - **CallEvent**: Logs all patient call and transfer actions.
 - **User**: Stores staff user details, including `role` (ADMIN, DOCTOR, NURSE, RECEPTIONIST) and `active` status.
 - **AuditLog**: System audit trail.
-- **SystemSettings**: Stores hospital-wide configurations including `tokenResetTime`, `autoDeleteTicketsAfterHours`, `currentDailyToken`, and `lastResetDate` for daily token reset and auto-delete functionality.
+- **SystemSettings**: Stores hospital-wide configurations including `tokenResetTime`, `autoDeleteTicketsAfterHours`, `currentDailyToken`, `lastResetDate` for daily token reset and auto-delete functionality, and voice settings (`englishVoiceName`, `arabicVoiceName`, `speechRate`, `speechPitch`, `speechVolume`) for TTS customization.
 
 ### Technical Implementation Notes
 - **Atomic Token Generation**: Token issuance uses Prisma transactions with atomic increment operations to prevent duplicate tokens under concurrent load. The `currentDailyToken` field is incremented within a transaction with row-level locking, ensuring thread-safe token generation.

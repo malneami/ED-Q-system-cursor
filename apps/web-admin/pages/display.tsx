@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/Button';
 
-type DisplayToken = { token: string; zoneName?: string; zoneNameAr?: string; roomCode?: string; roomCodeAr?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5 };
+type DisplayToken = { token: string; zoneName?: string; zoneNameAr?: string; roomCode?: string; roomCodeAr?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5; callCount?: number };
 type DisplaySnapshot = {
   waitingForTriage: string[];
   waitingByZone: Record<string, string[]>;
@@ -209,14 +209,31 @@ export default function DisplayBoard() {
       
       const zoneName = token.zoneNameAr || token.zoneName || '';
       const roomCode = token.roomCodeAr || token.roomCode || '';
-      const text = `المريض رقم ${token.token} إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+      const callCount = token.callCount || 1;
+      const isUrgent = token.ctasLevel === 1 || token.ctasLevel === 2;
+      
+      let text = '';
+      
+      if (callCount === 1) {
+        text = `المريض رقم ${token.token}، توجه إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+      } else {
+        text = `المريض رقم ${token.token}، يرجى التوجه فوراً إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+      }
       
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'ar-SA';
       
-      utterance.rate = systemSettings?.speechRate ?? 0.85;
+      let baseRate = systemSettings?.speechRate ?? 0.85;
+      let baseVolume = systemSettings?.speechVolume ?? 1.0;
+      
+      if (isUrgent) {
+        baseRate = Math.min(baseRate * 1.1, 1.5);
+        baseVolume = Math.min(baseVolume * 1.1, 1.0);
+      }
+      
+      utterance.rate = baseRate;
       utterance.pitch = systemSettings?.speechPitch ?? 1.0;
-      utterance.volume = systemSettings?.speechVolume ?? 1.0;
+      utterance.volume = baseVolume;
       
       const voices = speechSynthesis.getVoices();
       

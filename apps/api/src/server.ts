@@ -61,9 +61,8 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                                 currentZone: true, 
                                 currentRoom: true,
                                 callEvents: {
-                                        where: { action: 'call' },
+                                        where: { OR: [{ action: 'call' }, { action: 'recall' }] },
                                         orderBy: { at: 'desc' },
-                                        take: 1,
                                 },
                         },
                 }),
@@ -94,6 +93,7 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 roomCode: t.currentRoom?.code || undefined,
                 roomCodeAr: t.currentRoom?.codeAr || undefined,
                 ctasLevel: (t.ctasLevel as 1 | 2 | 3 | 4 | 5 | undefined) || undefined,
+                callCount: t.callEvents.length,
         }));
 
         return { waitingForTriage, waitingByZone, nextUpByZone, nowCalling };

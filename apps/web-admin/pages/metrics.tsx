@@ -94,8 +94,14 @@ export default function MetricsPage() {
     }
   };
 
-  // SSE connection for real-time updates
+  // SSE connection for real-time updates (only for "today" time range)
   useEffect(() => {
+    // Only use SSE for "today" range to ensure live updates match user's selected view
+    if (timeRange !== 'today') {
+      setIsConnected(false);
+      return;
+    }
+
     const eventSource = new EventSource(`${apiBase}/metrics/stream`);
     
     eventSource.onopen = () => {
@@ -122,7 +128,7 @@ export default function MetricsPage() {
     return () => {
       eventSource.close();
     };
-  }, [apiBase]);
+  }, [apiBase, timeRange]);
 
   useEffect(() => {
     fetchMetrics();
@@ -288,7 +294,7 @@ export default function MetricsPage() {
 
               {/* Average Visit Duration */}
               <Card>
-                <h3 className="text-lg font-semibold mb-4">Average Visit Duration</h3>
+                <h3 className="text-lg font-semibold mb-4">Average Visit Duration (Completed)</h3>
                 <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
                   {formatTime(metrics.visitDuration.averageMinutes)}
                 </div>

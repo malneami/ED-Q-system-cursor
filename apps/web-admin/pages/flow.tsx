@@ -717,15 +717,24 @@ export default function FlowBoard() {
             {calledPatients.map((row, idx) => (
               <div key={idx} className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                 <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold text-gray-900 dark:text-white">{row.ticket?.token}</span>
-                      {row.ticket?.manualPriorityBoost > 0 && (
-                        <Badge variant="warning" className="text-xs">🔥</Badge>
-                      )}
-                    </div>
-                    <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                      {row.ticket?.ctasLevel ? `CTAS ${row.ticket.ctasLevel}` : 'No CTAS'}
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => toggleRowExpansion(row.ticket?.id)}
+                      className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-transform"
+                      aria-label={`${expandedRows.has(row.ticket?.id) ? 'Collapse' : 'Expand'} details`}
+                    >
+                      {expandedRows.has(row.ticket?.id) ? '▼' : '▶'}
+                    </button>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold text-gray-900 dark:text-white">{row.ticket?.token}</span>
+                        {row.ticket?.manualPriorityBoost > 0 && (
+                          <Badge variant="warning" className="text-xs">🔥</Badge>
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {row.ticket?.ctasLevel ? `CTAS ${row.ticket.ctasLevel}` : 'No CTAS'}
+                      </div>
                     </div>
                   </div>
                   <Badge variant="primary">Called</Badge>
@@ -768,6 +777,108 @@ export default function FlowBoard() {
                     No-show
                   </Button>
                 </div>
+
+                {expandedRows.has(row.ticket?.id) && (
+                  <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-800 space-y-4">
+                    <div className="grid grid-cols-1 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Lab Status
+                        </label>
+                        <select
+                          value={ancillaryOrders[row.ticket?.id]?.find(o => o.orderType === 'LAB')?.status || 'NONE'}
+                          onChange={(e) => updateAncillaryOrder(row.ticket?.id, 'LAB', e.target.value as AncillaryOrderStatus)}
+                          className="w-full text-sm px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value="NONE">None</option>
+                          <option value="ORDERED">Ordered</option>
+                          <option value="PENDING">Pending</option>
+                          <option value="COMPLETED">Completed</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Radiology Status
+                        </label>
+                        <select
+                          value={ancillaryOrders[row.ticket?.id]?.find(o => o.orderType === 'RADIOLOGY')?.status || 'NONE'}
+                          onChange={(e) => updateAncillaryOrder(row.ticket?.id, 'RADIOLOGY', e.target.value as AncillaryOrderStatus)}
+                          className="w-full text-sm px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value="NONE">None</option>
+                          <option value="ORDERED">Ordered</option>
+                          <option value="PENDING">Pending</option>
+                          <option value="COMPLETED">Completed</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Nebulization Status
+                        </label>
+                        <select
+                          value={ancillaryOrders[row.ticket?.id]?.find(o => o.orderType === 'NEBULIZATION')?.status || 'NONE'}
+                          onChange={(e) => updateAncillaryOrder(row.ticket?.id, 'NEBULIZATION', e.target.value as AncillaryOrderStatus)}
+                          className="w-full text-sm px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value="NONE">None</option>
+                          <option value="ORDERED">Ordered</option>
+                          <option value="PENDING">Pending</option>
+                          <option value="COMPLETED">Completed</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Labels
+                      </label>
+                      <div className="flex flex-wrap gap-2 mb-2">
+                        {(ticketLabels[row.ticket?.id] || []).map((label) => (
+                          <span
+                            key={label.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                            style={label.color ? { backgroundColor: label.color + '33', color: label.color } : {}}
+                          >
+                            {label.name}
+                            <button
+                              onClick={() => removeLabel(row.ticket?.id, label.id)}
+                              className="ml-1 hover:bg-black/10 rounded-full p-0.5"
+                              aria-label={`Remove ${label.name} label`}
+                            >
+                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </span>
+                        ))}
+                        {(ticketLabels[row.ticket?.id] || []).length === 0 && (
+                          <span className="text-xs text-gray-400 dark:text-gray-500 italic">No labels applied</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              addLabel(row.ticket?.id, e.target.value);
+                              e.target.value = '';
+                            }
+                          }}
+                          className="text-sm px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-800 dark:text-white w-full"
+                          defaultValue=""
+                        >
+                          <option value="" disabled>Add label...</option>
+                          {availableLabels
+                            .filter(label => !(ticketLabels[row.ticket?.id] || []).some(tl => tl.id === label.id))
+                            .map((label) => (
+                              <option key={label.id} value={label.id}>
+                                {label.name}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
             {calledPatients.length === 0 && (

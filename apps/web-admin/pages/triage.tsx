@@ -357,7 +357,7 @@ export default function Triage() {
                       {t.name && <div>Name: {t.name}</div>}
                     </div>
                   </div>
-                  <Badge variant="info">Called</Badge>
+                  <Badge variant="primary">Called</Badge>
                 </div>
                 
                 <div className="space-y-3">

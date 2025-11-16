@@ -115,6 +115,11 @@ model SystemSettings {
   autoDeleteTicketsAfterHours Int @default(24)
   currentDailyToken   Int      @default(1)
   lastResetDate       DateTime @default(now())
+  englishVoiceName    String?
+  arabicVoiceName     String?
+  speechRate          Float    @default(1.0)
+  speechPitch         Float    @default(1.0)
+  speechVolume        Float    @default(1.0)
   updatedAt           DateTime @updatedAt
 }
 

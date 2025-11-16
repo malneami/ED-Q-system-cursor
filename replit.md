@@ -6,6 +6,44 @@ The ED Queue System is an Emergency Department Queue Management System designed 
 ## User Preferences
 None documented yet.
 
+## Metrics and Key Performance Indicators (KPIs)
+
+### Definitions
+- **Metric**: A measurable value that tracks operational performance (e.g., average wait time, patient count, service utilization).
+- **KPI (Key Performance Indicator)**: A critical metric with a defined performance goal that directly impacts patient care quality and operational efficiency.
+
+### System KPIs and Performance Goals
+
+1. **Average Triage Wait Time per Zone**
+   - **Definition**: Time from patient registration to first triage call
+   - **Goal**: < 10 minutes
+   - **Clinical Impact**: Ensures rapid initial assessment for all patients
+
+2. **Average Visit Duration (Length of Stay)**
+   - **Definition**: Time from initial call to completion/discharge
+   - **Goal**: Varies by CTAS level and zone
+   - **Clinical Impact**: Measures overall ED efficiency and patient flow
+
+3. **Patient Throughput**
+   - **Definition**: Number of patients processed per hour/day
+   - **Goal**: Maximize without compromising care quality
+   - **Clinical Impact**: Indicates ED capacity utilization
+
+4. **CTAS Distribution**
+   - **Definition**: Count of patients by CTAS level (1-5)
+   - **Goal**: Monitor acuity mix for resource planning
+   - **Clinical Impact**: Helps predict staffing and resource needs
+
+5. **Door-to-Doctor Time**
+   - **Definition**: Time from registration to physician call (post-triage assignment to destination zone)
+   - **Goal**: CTAS 4-5 patients seen within 60 minutes
+   - **Clinical Impact**: Ensures timely physician assessment based on acuity
+
+6. **Ancillary Service Utilization**
+   - **Definition**: Lab, Radiology, and Nebulization order counts and status tracking
+   - **Goal**: Monitor resource usage and identify bottlenecks
+   - **Clinical Impact**: Optimizes ancillary service workflow and capacity planning
+
 ## System Architecture
 
 ### Monorepo Structure

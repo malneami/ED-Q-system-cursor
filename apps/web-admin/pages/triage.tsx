@@ -48,12 +48,17 @@ export default function Triage() {
 
   const fetchPretriageQueue = useCallback(async () => {
     try {
-      // First fetch zones to get Triage zone ID
-      const allZones = await fetch(`${apiBase}/zones`).then((r) => r.json());
+      // Use cached zones state if available, otherwise fetch
+      let allZones = zones;
+      if (allZones.length === 0) {
+        allZones = await fetch(`${apiBase}/zones`).then((r) => r.json());
+      }
+      
       const triageZone = allZones.find((z: Zone) => z.name === 'Triage');
       
       if (!triageZone) {
         console.error('Triage zone not found');
+        setError('Triage zone not configured. Please create a Triage zone in Settings.');
         setPretriage([]);
         setLoading(false);
         return;
@@ -68,9 +73,10 @@ export default function Triage() {
       setLoading(false);
     } catch (err) {
       console.error('Failed to fetch pretriage queue:', err);
+      setError('Failed to load triage queue. Please refresh the page.');
       setLoading(false);
     }
-  }, [apiBase]);
+  }, [apiBase, zones]);
 
   useEffect(() => {
     fetch(`${apiBase}/zones`).then((r) => r.json()).then(setZones).catch(() => {});

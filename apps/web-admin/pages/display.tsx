@@ -15,6 +15,11 @@ type SystemSettings = {
   tokenPrefix: string;
   autoIncrementStart: number;
   displayRefreshRate: number;
+  englishVoiceName?: string | null;
+  arabicVoiceName?: string | null;
+  speechRate?: number;
+  speechPitch?: number;
+  speechVolume?: number;
 };
 
 export default function DisplayBoard() {
@@ -208,14 +213,24 @@ export default function DisplayBoard() {
       
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'ar-SA';
-      utterance.rate = 0.85;
-      utterance.pitch = 1.0;
-      utterance.volume = 1.0;
+      
+      utterance.rate = systemSettings?.speechRate ?? 0.85;
+      utterance.pitch = systemSettings?.speechPitch ?? 1.0;
+      utterance.volume = systemSettings?.speechVolume ?? 1.0;
       
       const voices = speechSynthesis.getVoices();
-      const arabicVoice = voices.find(v => v.lang.startsWith('ar'));
-      if (arabicVoice) {
-        utterance.voice = arabicVoice;
+      
+      let selectedVoice = null;
+      if (systemSettings?.arabicVoiceName) {
+        selectedVoice = voices.find(v => v.name === systemSettings.arabicVoiceName);
+      }
+      
+      if (!selectedVoice) {
+        selectedVoice = voices.find(v => v.lang.startsWith('ar'));
+      }
+      
+      if (selectedVoice) {
+        utterance.voice = selectedVoice;
       }
       
       speechSynthesis.speak(utterance);

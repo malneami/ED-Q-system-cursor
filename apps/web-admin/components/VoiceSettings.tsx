@@ -35,6 +35,26 @@ export function VoiceSettings({
   const [localRate, setLocalRate] = useState(speechRate);
   const [localPitch, setLocalPitch] = useState(speechPitch);
   const [localVolume, setLocalVolume] = useState(speechVolume);
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  useEffect(() => {
+    if (englishVoiceName !== undefined) {
+      setLocalEnglishVoice(englishVoiceName || '');
+    }
+    if (arabicVoiceName !== undefined) {
+      setLocalArabicVoice(arabicVoiceName || '');
+    }
+    if (speechRate !== undefined) {
+      setLocalRate(speechRate);
+    }
+    if (speechPitch !== undefined) {
+      setLocalPitch(speechPitch);
+    }
+    if (speechVolume !== undefined) {
+      setLocalVolume(speechVolume);
+    }
+    setIsInitialized(true);
+  }, [englishVoiceName, arabicVoiceName, speechRate, speechPitch, speechVolume]);
 
   useEffect(() => {
     loadVoices();
@@ -64,6 +84,8 @@ export function VoiceSettings({
   }
 
   function handleChange() {
+    if (!isInitialized) return;
+    
     onChange({
       englishVoiceName: localEnglishVoice || undefined,
       arabicVoiceName: localArabicVoice || undefined,
@@ -75,7 +97,7 @@ export function VoiceSettings({
 
   useEffect(() => {
     handleChange();
-  }, [localEnglishVoice, localArabicVoice, localRate, localPitch, localVolume]);
+  }, [localEnglishVoice, localArabicVoice, localRate, localPitch, localVolume, isInitialized]);
 
   function testVoice(text: string, voiceName: string, lang: string) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;

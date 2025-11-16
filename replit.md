@@ -73,6 +73,7 @@ The project is organized as a monorepo:
 - **Legacy Data Handling**: Auto-delete logic handles both new tickets (with `registrationDate`) and legacy tickets (falling back to `createdAt`) for backward compatibility.
 - **Triage Page Data Loading**: The Triage page fetches waiting patients from the Triage zone's queue endpoint (`/queues/{triageZoneId}`) instead of a generic tickets endpoint. This ensures accurate display of patients awaiting triage assessment. The implementation caches the zones state to minimize redundant API calls during SSE updates.
 - **Display Board Real-Time Updates**: The display board shows only the most recently called patient in large, room-visible text. Backend sorts called tickets by call timestamp (ascending), ensuring the last array element is always the newest call. SSE updates provide instant (<2s) refresh across all pages.
+- **API Proxy Configuration**: Next.js configured with proxy rewrites to route `/api/*` requests to the Express backend on port 3000. All frontend components use relative URLs (`/api/...`) instead of absolute URLs to support both development and production environments. Query parameters are manually constructed using `encodeURIComponent` rather than URL constructor to maintain compatibility with relative paths.
 
 ## External Dependencies
 - **PostgreSQL**: Replit's managed PostgreSQL database.

@@ -6,44 +6,6 @@ The ED Queue System is an Emergency Department Queue Management System designed 
 ## User Preferences
 None documented yet.
 
-## Metrics and Key Performance Indicators (KPIs)
-
-### Definitions
-- **Metric**: A measurable value that tracks operational performance (e.g., average wait time, patient count, service utilization).
-- **KPI (Key Performance Indicator)**: A critical metric with a defined performance goal that directly impacts patient care quality and operational efficiency.
-
-### System KPIs and Performance Goals
-
-1. **Average Triage Wait Time per Zone**
-   - **Definition**: Time from patient registration to first triage call
-   - **Goal**: < 10 minutes
-   - **Clinical Impact**: Ensures rapid initial assessment for all patients
-
-2. **Average Visit Duration (Length of Stay)**
-   - **Definition**: Time from initial call to completion/discharge
-   - **Goal**: Varies by CTAS level and zone
-   - **Clinical Impact**: Measures overall ED efficiency and patient flow
-
-3. **Patient Throughput**
-   - **Definition**: Number of patients processed per hour/day
-   - **Goal**: Maximize without compromising care quality
-   - **Clinical Impact**: Indicates ED capacity utilization
-
-4. **CTAS Distribution**
-   - **Definition**: Count of patients by CTAS level (1-5)
-   - **Goal**: Monitor acuity mix for resource planning
-   - **Clinical Impact**: Helps predict staffing and resource needs
-
-5. **Door-to-Doctor Time**
-   - **Definition**: Time from registration to physician call (post-triage assignment to destination zone)
-   - **Goal**: CTAS 4-5 patients seen within 60 minutes
-   - **Clinical Impact**: Ensures timely physician assessment based on acuity
-
-6. **Ancillary Service Utilization**
-   - **Definition**: Lab, Radiology, and Nebulization order counts and status tracking
-   - **Goal**: Monitor resource usage and identify bottlenecks
-   - **Clinical Impact**: Optimizes ancillary service workflow and capacity planning
-
 ## System Architecture
 
 ### Monorepo Structure
@@ -85,7 +47,6 @@ The project is organized as a monorepo:
 - **Smart Calling System**: Context-aware TTS announcements that adapt based on call history and patient urgency. System tracks call count through CallEvent records and uses different Arabic phrasing for first calls ("توجه إلى" - proceed to) versus recalls ("يرجى التوجه فوراً" - please proceed immediately). For CTAS 1-2 urgent cases, speech rate and volume are automatically increased by 10% (with safe caps at 1.5x rate and 100% volume) to convey urgency. Announcements use token numbers only without patient names for privacy.
 - **Ancillary Service Tracking**: Full Lab, Radiology, and Nebulization order tracking integrated into the Flow Board for called patients. Each called patient card includes an expandable panel (accessed via chevron button) with status dropdowns (None/Ordered/Pending/Completed) for each ancillary service. The feature is contextually placed on called patients (actively being treated) rather than waiting patients (not yet seen). Real-time updates via SSE ensure all staff see status changes immediately. All changes are logged in the audit trail with detailed descriptions.
 - **Label System**: Flexible tagging system with predefined labels (Lab, Rad, Neb) for quick visual identification. Labels appear as color-coded chips in the header of called patient cards (next to the "Called" badge) and are always visible for immediate recognition. Label management (add/remove) is accessible via the expandable panel. The system supports custom labels for future categorization needs.
-- **Metrics & KPI Dashboard**: Comprehensive real-time analytics dashboard displaying 6 key performance indicators with defined performance goals. Features include: (1) Average Triage Wait Time per zone with <10 minute goal, (2) Door-to-Doctor Time from registration to physician call with <60 minute goal for CTAS 4-5 patients, (3) Average Visit Duration from first call to completion, (4) Patient Throughput (patients per hour/day), (5) CTAS Distribution showing patient acuity mix, (6) Ancillary Service Utilization tracking Lab/Radiology/Nebulization orders by status. The dashboard provides time range filters (Today, Last 24h, This Week, This Month, Custom Range), color-coded goal indicators (green for met, red for not met), and real-time SSE updates every 30 seconds with connection status indicator. All metrics use efficient indexed database queries and support multiple triage zones.
 
 ### System Design Choices
 - **Real-time Updates**: Extensive use of Server-Sent Events (SSE) for live queue updates across all admin pages and the display board, ensuring smooth, continuous data flow without page reloads.

@@ -6,7 +6,6 @@ import { parse } from 'csv-parse';
 import type { DisplaySnapshot } from '@shared/types';
 import { computePriorityScore } from '@shared/priority';
 import { prisma } from './prisma';
-import * as metricsService from './services/metrics';
 
 const app = express();
 app.use(cors());
@@ -761,10 +760,7 @@ app.post('/tickets/:id/complete', async (req, res) => {
         const id = req.params.id;
         const t = await prisma.ticket.findUnique({ where: { id } });
         if (!t) return res.status(404).json({ error: 'ticket not found' });
-        const updated = await prisma.ticket.update({ 
-                where: { id }, 
-                data: { status: 'completed', completedAt: new Date() } 
-        });
+        const updated = await prisma.ticket.update({ where: { id }, data: { status: 'completed' } });
         await prisma.queueEntry.updateMany({
                 where: { ticketId: id, status: { not: 'completed' } },
                 data: { status: 'completed' },
@@ -1200,107 +1196,6 @@ function startBackgroundScheduler() {
         }, 60000);
         console.log('[Background Scheduler] Started - checking every minute');
 }
-
-// ============================================================
-// Metrics Endpoints
-// ============================================================
-
-/**
- * GET /metrics
- * Returns metrics for a specified time period
- * Query params: range (today|last24h|week|month|custom), startDate, endDate
- */
-app.get('/metrics', async (req, res) => {
-        try {
-                const { range = 'today', startDate: startDateStr, endDate: endDateStr } = req.query;
-                
-                let startDate: Date;
-                let endDate = new Date();
-                
-                switch (range) {
-                        case 'today': {
-                                startDate = new Date();
-                                startDate.setHours(0, 0, 0, 0);
-                                break;
-                        }
-                        case 'last24h': {
-                                startDate = new Date();
-                                startDate.setHours(startDate.getHours() - 24);
-                                break;
-                        }
-                        case 'week': {
-                                startDate = new Date();
-                                startDate.setDate(startDate.getDate() - 7);
-                                startDate.setHours(0, 0, 0, 0);
-                                break;
-                        }
-                        case 'month': {
-                                startDate = new Date();
-                                startDate.setMonth(startDate.getMonth() - 1);
-                                startDate.setHours(0, 0, 0, 0);
-                                break;
-                        }
-                        case 'custom': {
-                                if (!startDateStr || !endDateStr) {
-                                        return res.status(400).json({ error: 'startDate and endDate required for custom range' });
-                                }
-                                startDate = new Date(startDateStr as string);
-                                endDate = new Date(endDateStr as string);
-                                break;
-                        }
-                        default: {
-                                return res.status(400).json({ error: 'Invalid range parameter' });
-                        }
-                }
-                
-                const metrics = await metricsService.getMetrics({ startDate, endDate });
-                res.json(metrics);
-        } catch (err: any) {
-                console.error('[Metrics] Error:', err);
-                res.status(500).json({ error: err.message || 'Failed to fetch metrics' });
-        }
-});
-
-/**
- * GET /metrics/stream
- * SSE endpoint for real-time metrics updates
- */
-app.get('/metrics/stream', (req, res) => {
-        res.setHeader('Content-Type', 'text/event-stream');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('Connection', 'keep-alive');
-        res.flushHeaders();
-
-        const clientId = uuidv4();
-        const client: SSEClient = { id: clientId, res };
-        sseClients.push(client);
-
-        // Send initial metrics
-        const sendMetricsUpdate = async () => {
-                try {
-                        const startDate = new Date();
-                        startDate.setHours(0, 0, 0, 0);
-                        const endDate = new Date();
-                        
-                        const metrics = await metricsService.getMetrics({ startDate, endDate });
-                        res.write(`data: ${JSON.stringify({ type: 'metrics', data: metrics })}\n\n`);
-                } catch (err) {
-                        console.error('[Metrics SSE] Error sending metrics update:', err);
-                }
-        };
-
-        // Send initial metrics
-        sendMetricsUpdate();
-
-        // Send metrics every 30 seconds
-        const intervalId = setInterval(sendMetricsUpdate, 30000);
-
-        req.on('close', () => {
-                clearInterval(intervalId);
-                const idx = sseClients.findIndex((c) => c.id === clientId);
-                if (idx >= 0) sseClients.splice(idx, 1);
-        });
-});
 
 seedZonesAndRooms().finally(() => {
         app.listen(PORT, () => {

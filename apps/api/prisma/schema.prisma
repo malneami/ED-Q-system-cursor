@@ -36,7 +36,6 @@ model Ticket {
   status    String
   createdAt DateTime     @default(now())
   registrationDate DateTime @default(now())
-  completedAt DateTime?
   manualPriorityBoost Int @default(0)
   manualPriorityBoostReason String?
   manualPriorityBoostedAt DateTime?
@@ -52,11 +51,6 @@ model Ticket {
   callEvents   CallEvent[]
   ancillaryOrders TicketAncillaryOrder[]
   labels TicketLabel[]
-
-  @@index([registrationDate])
-  @@index([completedAt])
-  @@index([status])
-  @@index([ctasLevel])
 }
 
 model QueueEntry {
@@ -84,9 +78,6 @@ model CallEvent {
   action    String   // call|recall|transfer|complete|noshow
   at        DateTime @default(now())
   actorUserId String?
-
-  @@index([at])
-  @@index([ticketId, action])
 }
 
 enum UserRole {
@@ -182,18 +173,3 @@ model TicketLabel {
   @@index([labelId])
 }
 
-enum MetricGranularity {
-  HOURLY
-  DAILY
-}
-
-model MetricsSnapshot {
-  id          String   @id @default(cuid())
-  date        DateTime
-  granularity MetricGranularity
-  payload     String   // JSON string containing metric data
-  createdAt   DateTime @default(now())
-
-  @@unique([date, granularity])
-  @@index([date])
-}

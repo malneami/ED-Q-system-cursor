@@ -45,6 +45,8 @@ The project is organized as a monorepo:
 - **Keyboard Shortcuts**: Global shortcuts for navigation and productivity across admin pages.
 - **Voice Diagnostics & Installation Guide**: Comprehensive voice diagnostics page (`/voice-diagnostics`) that detects and lists all available browser TTS voices (Arabic, English, and other languages) with individual test buttons. Includes detailed OS-specific installation guides for Windows 10/11, macOS, and Linux to help users install free high-quality Arabic voice packs. Features progressive disclosure with show/hide toggles for long voice lists, browser compatibility tips, and troubleshooting section.
 - **Smart Calling System**: Context-aware TTS announcements that adapt based on call history and patient urgency. System tracks call count through CallEvent records and uses different Arabic phrasing for first calls ("توجه إلى" - proceed to) versus recalls ("يرجى التوجه فوراً" - please proceed immediately). For CTAS 1-2 urgent cases, speech rate and volume are automatically increased by 10% (with safe caps at 1.5x rate and 100% volume) to convey urgency. Announcements use token numbers only without patient names for privacy.
+- **Ancillary Service Tracking**: Full Lab, Radiology, and Nebulization order tracking integrated into the Flow Board. Each patient card includes an expandable panel with status dropdowns (None/Ordered/Pending/Completed) for each ancillary service. Real-time updates via SSE ensure all staff see status changes immediately. All changes are logged in the audit trail with detailed descriptions.
+- **Label System**: Flexible tagging system with predefined labels (Lab, Rad, Neb) for quick visual identification. Labels appear as color-coded chips on patient cards and can be added/removed with a single click. The system supports custom labels for future categorization needs.
 
 ### System Design Choices
 - **Real-time Updates**: Extensive use of Server-Sent Events (SSE) for live queue updates across all admin pages and the display board, ensuring smooth, continuous data flow without page reloads.
@@ -58,6 +60,9 @@ The project is organized as a monorepo:
 - **Ticket**: Patient queue tickets, including fields for `manualPriorityBoost`, `manualPriorityBoostReason`, `manualPriorityBoostedAt`, `manualPriorityBoostedById`, and `registrationDate` for tracking ticket creation time.
 - **QueueEntry**: Manages patient positions within queues.
 - **CallEvent**: Logs all patient call and transfer actions.
+- **TicketAncillaryOrder**: Tracks Lab, Radiology, and Nebulization orders for each patient with status tracking (NONE/ORDERED/PENDING/COMPLETED).
+- **Label**: Predefined labels for patient categorization (Lab, Rad, Neb) with color codes.
+- **TicketLabel**: Many-to-many relationship between tickets and labels for flexible tagging.
 - **User**: Stores staff user details, including `role` (ADMIN, DOCTOR, NURSE, RECEPTIONIST) and `active` status.
 - **AuditLog**: System audit trail.
 - **SystemSettings**: Stores hospital-wide configurations including `tokenResetTime`, `autoDeleteTicketsAfterHours`, `currentDailyToken`, `lastResetDate` for daily token reset and auto-delete functionality, and voice settings (`englishVoiceName`, `arabicVoiceName`, `speechRate`, `speechPitch`, `speechVolume`) for TTS customization.

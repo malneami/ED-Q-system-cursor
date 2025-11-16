@@ -551,7 +551,7 @@ export default function Settings() {
                           placeholder="ED"
                         />
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                          Example: {systemSettings.tokenPrefix}-001
+                          Example: {systemSettings.tokenPrefix ? `${systemSettings.tokenPrefix}-001` : '001'}
                         </p>
                       </div>
                       <div>

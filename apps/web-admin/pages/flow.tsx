@@ -94,9 +94,9 @@ export default function FlowBoard() {
     setProcessing('call-next');
     setError('');
     try {
-      const url = new URL(`${apiBase}/queues/${selectedZone}/call-next`);
-      if (roomCode) url.searchParams.set('roomCode', roomCode);
-      const res = await fetch(url, { method: 'POST' });
+      let path = `${apiBase}/queues/${selectedZone}/call-next`;
+      if (roomCode) path += `?roomCode=${encodeURIComponent(roomCode)}`;
+      const res = await fetch(path, { method: 'POST' });
       
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));

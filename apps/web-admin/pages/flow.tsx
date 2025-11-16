@@ -80,6 +80,14 @@ export default function FlowBoard() {
     }
   }, [queue]);
 
+  useEffect(() => {
+    calledPatients.forEach((row) => {
+      if (row.ticket?.id && !ticketLabels[row.ticket.id]) {
+        fetchTicketLabels(row.ticket.id);
+      }
+    });
+  }, [calledPatients]);
+
   const zoneRooms = useMemo(() => rooms.filter((r) => r.zoneId === selectedZone), [rooms, selectedZone]);
 
   async function callNext(roomCode?: string) {

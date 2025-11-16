@@ -135,13 +135,13 @@ async function findOrCreateTriageZone(): Promise<string> {
         let triageZone = await prisma.zone.findFirst({
                 where: { name: { contains: 'Triage', mode: 'insensitive' } },
         });
-
+        
         if (!triageZone) {
                 triageZone = await prisma.zone.create({
                         data: { name: 'Triage' },
                 });
         }
-
+        
         return triageZone.id;
 }
 
@@ -202,7 +202,8 @@ app.post('/tickets', async (req, res) => {
                                 data: { currentDailyToken: { increment: 1 } },
                         });
 
-                        const token = `${settings.tokenPrefix}${updatedSettings.currentDailyToken}`;
+                        const tokenNumber = updatedSettings.currentDailyToken;
+                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
 
                         const ticket = await tx.ticket.create({
                                 data: {
@@ -217,7 +218,7 @@ app.post('/tickets', async (req, res) => {
                         let triageZone = await tx.zone.findFirst({
                                 where: { name: { contains: 'Triage', mode: 'insensitive' } },
                         });
-
+                        
                         if (!triageZone) {
                                 triageZone = await tx.zone.create({
                                         data: { name: 'Triage' },
@@ -245,7 +246,7 @@ app.post('/tickets', async (req, res) => {
 // Bulk create tokens from CSV
 app.post('/tickets/bulk', async (req, res) => {
         const { patients } = req.body ?? {};
-
+        
         if (!Array.isArray(patients) || patients.length === 0) {
                 return res.status(400).json({ error: 'patients array is required' });
         }
@@ -253,13 +254,13 @@ app.post('/tickets/bulk', async (req, res) => {
         try {
                 const created = [];
                 const failed = [];
-
+                
                 for (let i = 0; i < patients.length; i++) {
                         const patient = patients[i];
-
+                        
                         const mrn = patient.mrn ? String(patient.mrn).trim() : '';
                         const name = patient.name ? String(patient.name).trim() : '';
-
+                        
                         if (!mrn || !name) {
                                 failed.push({
                                         row: i + 1,
@@ -269,7 +270,7 @@ app.post('/tickets/bulk', async (req, res) => {
                                 });
                                 continue;
                         }
-
+                        
                         try {
                                 const result = await prisma.$transaction(async (tx) => {
                                         let settings = await tx.systemSettings.findFirst();
@@ -295,7 +296,7 @@ app.post('/tickets/bulk', async (req, res) => {
                                         });
 
                                         const tokenNumber = updatedSettings.currentDailyToken;
-                                        const token = `${settings.tokenPrefix}${tokenNumber}`;
+                                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
 
                                         const ticket = await tx.ticket.create({
                                                 data: {
@@ -310,7 +311,7 @@ app.post('/tickets/bulk', async (req, res) => {
                                         let triageZone = await tx.zone.findFirst({
                                                 where: { name: { contains: 'Triage', mode: 'insensitive' } },
                                         });
-
+                                        
                                         if (!triageZone) {
                                                 triageZone = await tx.zone.create({
                                                         data: { name: 'Triage' },
@@ -342,12 +343,12 @@ app.post('/tickets/bulk', async (req, res) => {
 
                 await broadcastSnapshot();
                 return res.json({ 
-                                        created, 
-                                        failed,
-                                        total: patients.length, 
-                                        success: created.length,
-                                        failureCount: failed.length,
-                                });
+                        created, 
+                        failed,
+                        total: patients.length, 
+                        success: created.length,
+                        failureCount: failed.length,
+                });
         } catch (e: any) {
                 return res.status(400).json({ error: e?.message || 'bulk create failed' });
         }
@@ -368,19 +369,19 @@ app.post('/tickets/parse-pdf', upload.single('file'), async (req, res) => {
                 const text = result.text;
 
                 const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
-
+                
                 const patients = [];
                 const seen = new Set<string>();
 
                 const mrnPattern = /^\d{2}-\d{2}-\d{2}--$/;
-
+                
                 for (let i = 0; i < lines.length - 1; i++) {
                         const line = lines[i];
-
+                        
                         if (mrnPattern.test(line)) {
                                 const mrn = line;
                                 const name = lines[i + 1];
-
+                                
                                 if (name && !seen.has(mrn) && !/^(MALE|FEMALE|Sex|Patient|MR|End|Age)/i.test(name)) {
                                         seen.add(mrn);
                                         patients.push({ mrn, name });
@@ -460,7 +461,7 @@ app.patch('/tickets/:id', async (req, res) => {
                                         status: newStatus as any,
                                 },
                         });
-
+                        
                         // Mark any Triage queue entries as completed (patient is leaving Triage)
                         const triageZone = await prisma.zone.findFirst({
                                 where: { name: { contains: 'Triage', mode: 'insensitive' } },
@@ -475,7 +476,7 @@ app.patch('/tickets/:id', async (req, res) => {
                                         data: { status: 'completed' },
                                 });
                         }
-
+                        
                         // Ensure a waiting queue entry exists for destination zone
                         const existing = await prisma.queueEntry.findFirst({
                                 where: { ticketId: id, zoneId: destinationZoneId, status: { not: 'completed' } },
@@ -833,13 +834,13 @@ app.get('/users', async (_req, res) => {
 app.post('/users', async (req, res) => {
         const { name, email, role } = req.body;
         if (!name) return res.status(400).json({ error: 'User name is required' });
-
+        
         const validRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
         const userRole = role || 'NURSE';
         if (!validRoles.includes(userRole)) {
                 return res.status(400).json({ error: 'Invalid role. Must be one of: ADMIN, DOCTOR, NURSE, RECEPTIONIST' });
         }
-
+        
         try {
                 const data: any = { name, role: userRole };
                 if (email) data.email = email;
@@ -853,12 +854,12 @@ app.post('/users', async (req, res) => {
 app.patch('/users/:id', async (req, res) => {
         const { id } = req.params;
         const { name, email, role, active } = req.body;
-
+        
         const validRoles = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
         if (role !== undefined && !validRoles.includes(role)) {
                 return res.status(400).json({ error: 'Invalid role. Must be one of: ADMIN, DOCTOR, NURSE, RECEPTIONIST' });
         }
-
+        
         const data: any = {};
         if (name !== undefined) data.name = name;
         if (email !== undefined) data.email = email;
@@ -895,7 +896,7 @@ app.get('/settings/system', async (_req, res) => {
 app.patch('/settings/system', async (req, res) => {
         try {
                 const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate, tokenResetTime, autoDeleteTicketsAfterHours, englishVoiceName, arabicVoiceName, speechRate, speechPitch, speechVolume } = req.body;
-
+                
                 const updateData: any = {};
                 if (hospitalName !== undefined && typeof hospitalName === 'string') updateData.hospitalName = hospitalName;
                 if (tokenPrefix !== undefined && typeof tokenPrefix === 'string') updateData.tokenPrefix = tokenPrefix;
@@ -908,7 +909,7 @@ app.patch('/settings/system', async (req, res) => {
                 if (speechRate !== undefined && typeof speechRate === 'number' && speechRate >= 0.5 && speechRate <= 2) updateData.speechRate = speechRate;
                 if (speechPitch !== undefined && typeof speechPitch === 'number' && speechPitch >= 0.5 && speechPitch <= 2) updateData.speechPitch = speechPitch;
                 if (speechVolume !== undefined && typeof speechVolume === 'number' && speechVolume >= 0 && speechVolume <= 1) updateData.speechVolume = speechVolume;
-
+                
                 let settings = await prisma.systemSettings.findFirst();
                 if (!settings) {
                         settings = await prisma.systemSettings.create({
@@ -1032,3 +1033,5 @@ seedZonesAndRooms().finally(() => {
                 startBackgroundScheduler();
         });
 });
+
+

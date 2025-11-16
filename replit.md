@@ -44,6 +44,7 @@ The project is organized as a monorepo:
 - **Priority Boost System**: Allows for manual priority boosting with reasons, timestamping, and user tracking, visually indicated by a flame badge.
 - **Keyboard Shortcuts**: Global shortcuts for navigation and productivity across admin pages.
 - **Voice Diagnostics & Installation Guide**: Comprehensive voice diagnostics page (`/voice-diagnostics`) that detects and lists all available browser TTS voices (Arabic, English, and other languages) with individual test buttons. Includes detailed OS-specific installation guides for Windows 10/11, macOS, and Linux to help users install free high-quality Arabic voice packs. Features progressive disclosure with show/hide toggles for long voice lists, browser compatibility tips, and troubleshooting section.
+- **Smart Calling System**: Context-aware TTS announcements that adapt based on call history and patient urgency. System tracks call count through CallEvent records and uses different Arabic phrasing for first calls ("توجه إلى" - proceed to) versus recalls ("يرجى التوجه فوراً" - please proceed immediately). For CTAS 1-2 urgent cases, speech rate and volume are automatically increased by 10% (with safe caps at 1.5x rate and 100% volume) to convey urgency. Announcements use token numbers only without patient names for privacy.
 
 ### System Design Choices
 - **Real-time Updates**: Extensive use of Server-Sent Events (SSE) for live queue updates across all admin pages and the display board, ensuring smooth, continuous data flow without page reloads.

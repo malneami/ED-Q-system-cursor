@@ -48,8 +48,23 @@ export default function Triage() {
 
   const fetchPretriageQueue = useCallback(async () => {
     try {
-      const tickets = await fetch(`${apiBase}/tickets`).then((r) => r.json());
-      setPretriage((tickets || []).filter((t: Ticket) => t.status === 'pretriage'));
+      // First fetch zones to get Triage zone ID
+      const allZones = await fetch(`${apiBase}/zones`).then((r) => r.json());
+      const triageZone = allZones.find((z: Zone) => z.name === 'Triage');
+      
+      if (!triageZone) {
+        console.error('Triage zone not found');
+        setPretriage([]);
+        setLoading(false);
+        return;
+      }
+      
+      // Fetch the Triage queue
+      const queueData = await fetch(`${apiBase}/queues/${triageZone.id}`).then((r) => r.json());
+      
+      // Extract tickets from the queue array
+      const waitingTickets = (queueData?.queue || []).map((item: any) => item.ticket);
+      setPretriage(waitingTickets);
       setLoading(false);
     } catch (err) {
       console.error('Failed to fetch pretriage queue:', err);

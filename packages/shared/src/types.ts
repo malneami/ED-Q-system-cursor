@@ -72,4 +72,29 @@ export interface DisplaySnapshot {
         nowCalling: DisplayToken[]; // token + destination
 }
 
+export type AncillaryOrderType = 'LAB' | 'RADIOLOGY' | 'NEBULIZATION';
+export type AncillaryOrderStatus = 'NONE' | 'ORDERED' | 'PENDING' | 'COMPLETED';
+
+export interface AncillaryOrder {
+        id: string;
+        ticketId: string;
+        orderType: AncillaryOrderType;
+        status: AncillaryOrderStatus;
+        notes?: string;
+        createdAt: string;
+        updatedAt: string;
+}
+
+export interface Label {
+        id: string;
+        name: string;
+        color?: string;
+        createdAt: string;
+}
+
+export interface TicketWithDetails extends Ticket {
+        ancillaryOrders?: AncillaryOrder[];
+        labels?: Label[];
+}
+
 

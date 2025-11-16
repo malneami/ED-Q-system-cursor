@@ -496,6 +496,177 @@ app.patch('/tickets/:id', async (req, res) => {
         }
 });
 
+// Get ancillary orders for a ticket
+app.get('/tickets/:id/ancillary', async (req, res) => {
+        const id = req.params.id;
+        const ticket = await prisma.ticket.findUnique({ where: { id } });
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        const ancillaryOrders = await prisma.ticketAncillaryOrder.findMany({
+                where: { ticketId: id },
+        });
+        return res.json(ancillaryOrders);
+});
+
+// Update ancillary orders for a ticket
+app.put('/tickets/:id/ancillary', async (req, res) => {
+        const id = req.params.id;
+        const { orders } = req.body; // Array of { orderType, status, notes }
+        
+        const ticket = await prisma.ticket.findUnique({ where: { id } });
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        try {
+                const validOrderTypes = ['LAB', 'RADIOLOGY', 'NEBULIZATION'];
+                const validStatuses = ['NONE', 'ORDERED', 'PENDING', 'COMPLETED'];
+                
+                for (const order of orders) {
+                        if (!validOrderTypes.includes(order.orderType)) {
+                                return res.status(400).json({ error: `Invalid orderType: ${order.orderType}` });
+                        }
+                        if (!validStatuses.includes(order.status)) {
+                                return res.status(400).json({ error: `Invalid status: ${order.status}` });
+                        }
+                        
+                        await prisma.ticketAncillaryOrder.upsert({
+                                where: {
+                                        ticketId_orderType: {
+                                                ticketId: id,
+                                                orderType: order.orderType as any,
+                                        },
+                                },
+                                update: {
+                                        status: order.status as any,
+                                        notes: order.notes || null,
+                                },
+                                create: {
+                                        ticketId: id,
+                                        orderType: order.orderType as any,
+                                        status: order.status as any,
+                                        notes: order.notes || null,
+                                },
+                        });
+                }
+                
+                const updatedOrders = await prisma.ticketAncillaryOrder.findMany({
+                        where: { ticketId: id },
+                });
+                
+                // Audit log for ancillary order updates
+                for (const order of orders) {
+                        await prisma.auditLog.create({
+                                data: {
+                                        action: 'UPDATE_ANCILLARY_ORDER',
+                                        targetType: 'TicketAncillaryOrder',
+                                        targetId: id,
+                                        details: `Updated ${order.orderType} status to ${order.status} for ticket ${ticket.token}`,
+                                },
+                        });
+                }
+                
+                await broadcastSnapshot();
+                return res.json(updatedOrders);
+        } catch (e: any) {
+                return res.status(400).json({ error: e?.message || 'update failed' });
+        }
+});
+
+// Get labels for a ticket
+app.get('/tickets/:id/labels', async (req, res) => {
+        const id = req.params.id;
+        const ticket = await prisma.ticket.findUnique({ where: { id } });
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        const ticketLabels = await prisma.ticketLabel.findMany({
+                where: { ticketId: id },
+                include: { label: true },
+        });
+        return res.json(ticketLabels.map(tl => tl.label));
+});
+
+// Add a label to a ticket
+app.post('/tickets/:id/labels', async (req, res) => {
+        const id = req.params.id;
+        const { labelId } = req.body;
+        
+        const ticket = await prisma.ticket.findUnique({ where: { id } });
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        const label = await prisma.label.findUnique({ where: { id: labelId } });
+        if (!label) return res.status(404).json({ error: 'Label not found' });
+        
+        try {
+                const ticketLabel = await prisma.ticketLabel.create({
+                        data: { ticketId: id, labelId },
+                        include: { label: true },
+                });
+                
+                // Audit log for label addition
+                await prisma.auditLog.create({
+                        data: {
+                                action: 'ADD_LABEL',
+                                targetType: 'TicketLabel',
+                                targetId: id,
+                                details: `Added label "${label.name}" to ticket ${ticket.token}`,
+                        },
+                });
+                
+                await broadcastSnapshot();
+                return res.json(ticketLabel.label);
+        } catch (e: any) {
+                if (e.code === 'P2002') {
+                        return res.status(400).json({ error: 'Label already added to this ticket' });
+                }
+                return res.status(400).json({ error: e?.message || 'failed to add label' });
+        }
+});
+
+// Remove a label from a ticket
+app.delete('/tickets/:id/labels/:labelId', async (req, res) => {
+        const { id, labelId } = req.params;
+        
+        const ticket = await prisma.ticket.findUnique({ where: { id } });
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        try {
+                const ticketLabel = await prisma.ticketLabel.findFirst({
+                        where: { ticketId: id, labelId },
+                        include: { label: true },
+                });
+                
+                if (!ticketLabel) {
+                        return res.status(404).json({ error: 'Label not found on this ticket' });
+                }
+                
+                await prisma.ticketLabel.delete({
+                        where: { id: ticketLabel.id },
+                });
+                
+                // Audit log for label removal
+                await prisma.auditLog.create({
+                        data: {
+                                action: 'REMOVE_LABEL',
+                                targetType: 'TicketLabel',
+                                targetId: id,
+                                details: `Removed label "${ticketLabel.label.name}" from ticket ${ticket.token}`,
+                        },
+                });
+                
+                await broadcastSnapshot();
+                return res.json({ success: true });
+        } catch (e: any) {
+                return res.status(400).json({ error: e?.message || 'failed to remove label' });
+        }
+});
+
+// Get all available labels
+app.get('/labels', async (_req, res) => {
+        const labels = await prisma.label.findMany({
+                orderBy: { name: 'asc' },
+        });
+        return res.json(labels);
+});
+
 // Enqueue explicitly
 app.post('/queues/:zoneId/enqueue', async (req, res) => {
         const { ticketId } = req.body ?? {};

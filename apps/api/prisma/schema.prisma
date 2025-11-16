@@ -49,6 +49,8 @@ model Ticket {
 
   queueEntries QueueEntry[]
   callEvents   CallEvent[]
+  ancillaryOrders TicketAncillaryOrder[]
+  labels TicketLabel[]
 }
 
 model QueueEntry {
@@ -121,5 +123,53 @@ model SystemSettings {
   speechPitch         Float    @default(1.0)
   speechVolume        Float    @default(1.0)
   updatedAt           DateTime @updatedAt
+}
+
+enum AncillaryOrderType {
+  LAB
+  RADIOLOGY
+  NEBULIZATION
+}
+
+enum AncillaryOrderStatus {
+  NONE
+  ORDERED
+  PENDING
+  COMPLETED
+}
+
+model TicketAncillaryOrder {
+  id        String   @id @default(cuid())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  orderType AncillaryOrderType
+  status    AncillaryOrderStatus @default(NONE)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ticketId, orderType])
+  @@index([ticketId])
+}
+
+model Label {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  color  String? // Optional color code for display
+  tickets TicketLabel[]
+  createdAt DateTime @default(now())
+}
+
+model TicketLabel {
+  id        String   @id @default(cuid())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  String
+  label     Label    @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  labelId   String
+  createdAt DateTime @default(now())
+
+  @@unique([ticketId, labelId])
+  @@index([ticketId])
+  @@index([labelId])
 }
 

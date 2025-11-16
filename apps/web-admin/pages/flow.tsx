@@ -737,7 +737,18 @@ export default function FlowBoard() {
                       </div>
                     </div>
                   </div>
-                  <Badge variant="primary">Called</Badge>
+                  <div className="flex items-center gap-2">
+                    {(ticketLabels[row.ticket?.id] || []).map((label) => (
+                      <span
+                        key={label.id}
+                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                        style={label.color ? { backgroundColor: label.color + '33', color: label.color } : { backgroundColor: '#dbeafe', color: '#1e40af' }}
+                      >
+                        {label.name}
+                      </span>
+                    ))}
+                    <Badge variant="primary">Called</Badge>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Button
@@ -830,7 +841,7 @@ export default function FlowBoard() {
                     
                     <div>
                       <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Labels
+                        Manage Labels
                       </label>
                       <div className="flex flex-wrap gap-2 mb-2">
                         {(ticketLabels[row.ticket?.id] || []).map((label) => (

@@ -48,9 +48,8 @@ async function seedZonesAndRooms(): Promise<void> {
 }
 
 async function formatSnapshot(): Promise<DisplaySnapshot> {
-        const [zones, waitingTickets, waitingEntries, calledTicketsWithEvents] = await Promise.all([
+        const [zones, waitingEntries, calledTicketsWithEvents] = await Promise.all([
                 prisma.zone.findMany(),
-                prisma.ticket.findMany({ where: { status: 'pretriage' }, select: { token: true } }),
                 prisma.queueEntry.findMany({
                         where: { status: 'waiting' },
                         include: { ticket: true, zone: true },
@@ -68,7 +67,9 @@ async function formatSnapshot(): Promise<DisplaySnapshot> {
                 }),
         ]);
 
-        const waitingForTriage = waitingTickets.map((t) => t.token);
+        const triageZone = zones.find((z) => z.name === 'Triage');
+        const triageEntries = triageZone ? waitingEntries.filter((qe) => qe.zoneId === triageZone.id) : [];
+        const waitingForTriage = triageEntries.map((qe) => qe.ticket.token);
 
         const waitingByZone: Record<string, string[]> = {};
         const nextUpByZone: Record<string, string[]> = {};
@@ -203,7 +204,7 @@ app.post('/tickets', async (req, res) => {
                         });
 
                         const tokenNumber = updatedSettings.currentDailyToken;
-                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
+                        const token = `${settings.tokenPrefix}${tokenNumber}`;
 
                         const ticket = await tx.ticket.create({
                                 data: {
@@ -296,7 +297,7 @@ app.post('/tickets/bulk', async (req, res) => {
                                         });
 
                                         const tokenNumber = updatedSettings.currentDailyToken;
-                                        const token = `${settings.tokenPrefix}-${tokenNumber}`;
+                                        const token = `${settings.tokenPrefix}${tokenNumber}`;
 
                                         const ticket = await tx.ticket.create({
                                                 data: {
@@ -687,6 +688,7 @@ app.post('/queues/:zoneId/enqueue', async (req, res) => {
 app.post('/queues/:zoneId/call-next', async (req, res) => {
         const zoneId = req.params.zoneId;
         const { roomCode } = req.query as { roomCode?: string };
+        const { roomId } = req.body ?? {};
         const waitingEntries = await prisma.queueEntry.findMany({
                 where: { zoneId, status: 'waiting' },
                 include: { ticket: true },
@@ -694,7 +696,15 @@ app.post('/queues/:zoneId/call-next', async (req, res) => {
         if (waitingEntries.length === 0) return res.status(404).json({ error: 'no waiting tickets' });
         const ranked = rankQueueForZoneSync(waitingEntries);
         const next = ranked[0];
-        const room = roomCode ? await prisma.room.findUnique({ where: { code: roomCode } }) : null;
+        
+        // Support both roomId (from JSON body) and roomCode (from query params) for backward compatibility
+        let room = null;
+        if (roomId) {
+                room = await prisma.room.findUnique({ where: { id: roomId } });
+        } else if (roomCode) {
+                room = await prisma.room.findUnique({ where: { code: roomCode } });
+        }
+        
         const updatedQe = await prisma.queueEntry.update({
                 where: { id: next.id },
                 data: { status: 'called' },
@@ -874,7 +884,7 @@ app.post('/import', upload.single('file'), async (req, res) => {
                 }
                 // Generate token if not provided (prefix 'Q' + count)
                 const count = await prisma.ticket.count();
-                const token = (row.token && String(row.token).trim()) || `Q-${(count + 1).toString().padStart(3, '0')}`;
+                const token = (row.token && String(row.token).trim()) || `Q${(count + 1).toString().padStart(3, '0')}`;
                 try {
                         const t = await prisma.ticket.create({
                                 data: { token, mrn, name, status: 'pretriage' },
@@ -1114,13 +1124,20 @@ app.get('/display/stream', (req, res) => {
 
         const id = uuidv4();
         sseClients.push({ id, res });
+        
         // Send initial snapshot
         (async () => {
                 const snap = await formatSnapshot();
                 res.write(`data: ${JSON.stringify(snap)}\n\n`);
         })();
 
+        // Send heartbeat every 30 seconds to prevent timeout
+        const heartbeatInterval = setInterval(() => {
+                res.write(': heartbeat\n\n');
+        }, 30000);
+
         req.on('close', () => {
+                clearInterval(heartbeatInterval);
                 const idx = sseClients.findIndex((c) => c.id === id);
                 if (idx >= 0) sseClients.splice(idx, 1);
         });

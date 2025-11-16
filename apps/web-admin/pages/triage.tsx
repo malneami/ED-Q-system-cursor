@@ -15,6 +15,11 @@ const CTAS_OPTIONS = [
   { value: '5', label: 'CTAS 5 - Non-Urgent' },
 ];
 
+function formatToken(token?: string | null): string {
+  if (!token) return '';
+  return token.startsWith('-') ? token.substring(1) : token;
+}
+
 export default function Triage() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [pretriage, setPretriage] = useState<Ticket[]>([]);
@@ -31,6 +36,9 @@ export default function Triage() {
   const [bulkCtas, setBulkCtas] = useState<number | null>(null);
   const [bulkZone, setBulkZone] = useState<string | null>(null);
   const searchBarRef = useRef<SearchBarRef>(null);
+  const [rooms, setRooms] = useState<Array<{id: string; code: string; zoneId: string}>>([]);
+  const [selectedCallNextZone, setSelectedCallNextZone] = useState<string>('');
+  const [selectedCallNextRoom, setSelectedCallNextRoom] = useState<string>('');
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -84,7 +92,14 @@ export default function Triage() {
   }, [apiBase, zones]);
 
   useEffect(() => {
-    fetch(`${apiBase}/zones`).then((r) => r.json()).then(setZones).catch(() => {});
+    fetch(`${apiBase}/zones`).then((r) => r.json()).then((zonesData) => {
+      setZones(zonesData);
+      const triageZone = zonesData.find((z: Zone) => z.name === 'Triage');
+      if (triageZone) {
+        setSelectedCallNextZone(triageZone.id);
+      }
+    }).catch(() => {});
+    fetch(`${apiBase}/rooms`).then((r) => r.json()).then(setRooms).catch(() => {});
     fetchPretriageQueue();
   }, [apiBase, fetchPretriageQueue]);
 
@@ -225,11 +240,10 @@ export default function Triage() {
   };
 
   async function callNext() {
-    const triageZone = zones.find((z) => z.name.toLowerCase().includes('triage'));
-    const targetZone = triageZone || zones[0];
+    const targetZone = zones.find((z) => z.id === selectedCallNextZone);
     
     if (!targetZone) {
-      setError('No zones available. Please create a zone in Settings.');
+      setError('Please select a zone');
       return;
     }
 
@@ -237,8 +251,15 @@ export default function Triage() {
     setError('');
     
     try {
+      const body: any = {};
+      if (selectedCallNextRoom) {
+        body.roomId = selectedCallNextRoom;
+      }
+      
       const res = await fetch(`${apiBase}/queues/${targetZone.id}/call-next`, { 
-        method: 'POST' 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
       });
       
       if (!res.ok) {
@@ -246,7 +267,8 @@ export default function Triage() {
         throw new Error(err.error || res.statusText);
       }
       
-      setStatus(`✅ Patient called to ${targetZone.name}`);
+      const roomText = selectedCallNextRoom ? ` to room ${rooms.find(r => r.id === selectedCallNextRoom)?.code || ''}` : '';
+      setStatus(`✅ Patient called to ${targetZone.name}${roomText}`);
       setTimeout(() => setStatus(''), 3000);
     } catch (err: any) {
       setError(err.message || 'Call failed');
@@ -258,6 +280,10 @@ export default function Triage() {
   const isAllSelected = filteredPretriage.length > 0 && selectedIds.size === filteredPretriage.length;
   const isSomeSelected = selectedIds.size > 0 && selectedIds.size < filteredPretriage.length;
 
+  const triageRooms = useMemo(() => {
+    return rooms.filter(r => r.zoneId === selectedCallNextZone);
+  }, [rooms, selectedCallNextZone]);
+
   if (loading) {
     return (
       <Layout title="Triage" onSearchFocus={() => searchBarRef.current?.focus()}>
@@ -268,25 +294,59 @@ export default function Triage() {
 
   return (
     <Layout title="Triage" onSearchFocus={() => searchBarRef.current?.focus()}>
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-          <span className="text-xs text-gray-600 dark:text-gray-400">
-            {isConnected ? 'Live Updates' : 'Disconnected'}
-          </span>
-          {lastUpdated && (
-            <span className="text-xs text-gray-500 dark:text-gray-500">
-              • Updated {lastUpdated.toLocaleTimeString()}
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+            <span className="text-xs text-gray-600 dark:text-gray-400">
+              {isConnected ? 'Live Updates' : 'Disconnected'}
             </span>
-          )}
+            {lastUpdated && (
+              <span className="text-xs text-gray-500 dark:text-gray-500">
+                • Updated {lastUpdated.toLocaleTimeString()}
+              </span>
+            )}
+          </div>
         </div>
-        <Button
-          onClick={callNext}
-          disabled={processing === 'call-next' || pretriage.length === 0}
-          size="sm"
-        >
-          {processing === 'call-next' ? 'Calling...' : '📞 Call Next'}
-        </Button>
+        
+        <div className="flex items-end gap-3">
+          <div className="flex-1">
+            <Select
+              label="Zone"
+              value={selectedCallNextZone}
+              onChange={(e) => {
+                setSelectedCallNextZone(e.target.value);
+                setSelectedCallNextRoom('');
+              }}
+              disabled={zones.length === 0}
+              options={[
+                { value: '', label: 'Select zone' },
+                ...zones.filter(z => z.name === 'Triage').map(z => ({ value: z.id, label: z.name }))
+              ]}
+            />
+          </div>
+          
+          <div className="flex-1">
+            <Select
+              label="Room (Optional)"
+              value={selectedCallNextRoom}
+              onChange={(e) => setSelectedCallNextRoom(e.target.value)}
+              disabled={!selectedCallNextZone || triageRooms.length === 0}
+              options={[
+                { value: '', label: 'No specific room' },
+                ...triageRooms.map(r => ({ value: r.id, label: r.code }))
+              ]}
+            />
+          </div>
+          
+          <Button
+            onClick={callNext}
+            disabled={processing === 'call-next' || pretriage.length === 0 || !selectedCallNextZone}
+            size="sm"
+          >
+            {processing === 'call-next' ? 'Calling...' : '📞 Call Next'}
+          </Button>
+        </div>
       </div>
 
       {status && (
@@ -317,7 +377,7 @@ export default function Triage() {
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-xl text-gray-900 dark:text-white">{t.token}</span>
+                    <span className="font-bold text-xl text-gray-900 dark:text-white">{formatToken(t.token)}</span>
                     <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       {t.mrn && <div>MRN: {t.mrn}</div>}
                       {t.name && <div>Name: {t.name}</div>}
@@ -351,7 +411,7 @@ export default function Triage() {
               >
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <span className="font-bold text-xl text-gray-900 dark:text-white">{t.token}</span>
+                    <span className="font-bold text-xl text-gray-900 dark:text-white">{formatToken(t.token)}</span>
                     <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       {t.mrn && <div>MRN: {t.mrn}</div>}
                       {t.name && <div>Name: {t.name}</div>}

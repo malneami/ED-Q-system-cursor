@@ -9,6 +9,11 @@ interface ParsedPatient {
   name: string;
 }
 
+function formatToken(token?: string | null): string {
+  if (!token) return '';
+  return token.startsWith('-') ? token.substring(1) : token;
+}
+
 export default function Registration() {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<string>('');
@@ -347,7 +352,7 @@ export default function Registration() {
                 key={i}
                 className="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-lg px-4 py-3 text-center font-semibold text-primary-700 dark:text-primary-300 animate-fade-in"
               >
-                {t.token}
+                {formatToken(t.token)}
               </div>
             ))}
           </div>

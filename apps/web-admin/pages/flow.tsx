@@ -10,6 +10,11 @@ type Ticket = any;
 
 const BOOST_AMOUNT = 100;
 
+function formatToken(token?: string | null): string {
+  if (!token) return '';
+  return token.startsWith('-') ? token.substring(1) : token;
+}
+
 export default function FlowBoard() {
   const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   const [zones, setZones] = useState<Zone[]>([]);
@@ -605,7 +610,7 @@ export default function FlowBoard() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-gray-900 dark:text-white">
-                          {row.ticket?.token}
+                          {formatToken(row.ticket?.token)}
                         </span>
                         {row.ticket?.manualPriorityBoost > 0 && (
                           <Badge variant="warning" className="text-xs">
@@ -735,7 +740,7 @@ export default function FlowBoard() {
                     </button>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-lg font-bold text-gray-900 dark:text-white">{row.ticket?.token}</span>
+                        <span className="text-lg font-bold text-gray-900 dark:text-white">{formatToken(row.ticket?.token)}</span>
                         {row.ticket?.manualPriorityBoost > 0 && (
                           <Badge variant="warning" className="text-xs">🔥</Badge>
                         )}

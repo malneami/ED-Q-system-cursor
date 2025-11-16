@@ -22,6 +22,11 @@ type SystemSettings = {
   speechVolume?: number;
 };
 
+function formatToken(token?: string | null): string {
+  if (!token) return '';
+  return token.startsWith('-') ? token.substring(1) : token;
+}
+
 export default function DisplayBoard() {
   const [snapshot, setSnapshot] = useState<DisplaySnapshot>({
     waitingForTriage: [],
@@ -451,7 +456,7 @@ export default function DisplayBoard() {
                       >
                         <div className="flex items-start justify-between">
                           <div className={`text-9xl font-black tracking-wider ${ctasColors.text}`}>
-                            {lastCalled.token}
+                            {formatToken(lastCalled.token)}
                           </div>
                           {lastCalled.ctasLevel && (
                             <div className={`${ctasColors.badge} text-white text-2xl font-bold px-6 py-3 rounded-xl shadow-lg`}>
@@ -507,14 +512,14 @@ export default function DisplayBoard() {
                     <div className="bg-purple-600 rounded-lg p-3 shadow-md">
                       <div className="text-xs text-purple-200 mb-1">Next</div>
                       <div className="text-3xl font-black text-center text-white tracking-wider">
-                        {snapshot.waitingForTriage[0]}
+                        {formatToken(snapshot.waitingForTriage[0])}
                       </div>
                     </div>
                   )}
                   <div className="flex flex-wrap gap-1.5">
                     {snapshot.waitingForTriage.slice(1, 13).map((t) => (
                       <div key={t} className="bg-gray-700 rounded px-2 py-1 text-sm font-bold">
-                        {t}
+                        {formatToken(t)}
                       </div>
                     ))}
                   </div>
@@ -533,7 +538,7 @@ export default function DisplayBoard() {
                       key={token.token + idx}
                       className="bg-blue-800/50 rounded-lg p-3 border border-blue-600/30"
                     >
-                      <div className="text-2xl font-black text-white">{token.token}</div>
+                      <div className="text-2xl font-black text-white">{formatToken(token.token)}</div>
                       <div className="text-xs text-blue-200 mt-1">
                         {token.zoneName && `→ ${token.zoneName}`}
                         {token.roomCode && ` ${token.roomCode}`}
@@ -555,7 +560,7 @@ export default function DisplayBoard() {
                       key={t + idx}
                       className="bg-gradient-to-br from-green-600 to-green-700 rounded-lg p-3 shadow-md border border-green-500/50"
                     >
-                      <div className="text-3xl font-black text-center text-white tracking-wider">{t}</div>
+                      <div className="text-3xl font-black text-center text-white tracking-wider">{formatToken(t)}</div>
                     </div>
                   ))}
                   {nextUpOverall.length === 0 && (
@@ -574,7 +579,7 @@ export default function DisplayBoard() {
 function TokenCompact({ value }: { value: string }) {
   return (
     <div className="bg-gradient-to-br from-gray-700 to-gray-800 rounded-lg px-3 py-1.5 text-lg font-bold tracking-wide shadow-md">
-      {value}
+      {formatToken(value)}
     </div>
   );
 }

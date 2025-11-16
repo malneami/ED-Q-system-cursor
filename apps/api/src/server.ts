@@ -895,7 +895,7 @@ app.get('/settings/system', async (_req, res) => {
 
 app.patch('/settings/system', async (req, res) => {
         try {
-                const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate, tokenResetTime, autoDeleteTicketsAfterHours } = req.body;
+                const { hospitalName, tokenPrefix, autoIncrementStart, displayRefreshRate, tokenResetTime, autoDeleteTicketsAfterHours, englishVoiceName, arabicVoiceName, speechRate, speechPitch, speechVolume } = req.body;
                 
                 const updateData: any = {};
                 if (hospitalName !== undefined && typeof hospitalName === 'string') updateData.hospitalName = hospitalName;
@@ -904,6 +904,11 @@ app.patch('/settings/system', async (req, res) => {
                 if (displayRefreshRate !== undefined && typeof displayRefreshRate === 'number') updateData.displayRefreshRate = displayRefreshRate;
                 if (tokenResetTime !== undefined && typeof tokenResetTime === 'string') updateData.tokenResetTime = tokenResetTime;
                 if (autoDeleteTicketsAfterHours !== undefined && typeof autoDeleteTicketsAfterHours === 'number') updateData.autoDeleteTicketsAfterHours = autoDeleteTicketsAfterHours;
+                if (englishVoiceName !== undefined && typeof englishVoiceName === 'string') updateData.englishVoiceName = englishVoiceName;
+                if (arabicVoiceName !== undefined && typeof arabicVoiceName === 'string') updateData.arabicVoiceName = arabicVoiceName;
+                if (speechRate !== undefined && typeof speechRate === 'number' && speechRate >= 0.5 && speechRate <= 2) updateData.speechRate = speechRate;
+                if (speechPitch !== undefined && typeof speechPitch === 'number' && speechPitch >= 0.5 && speechPitch <= 2) updateData.speechPitch = speechPitch;
+                if (speechVolume !== undefined && typeof speechVolume === 'number' && speechVolume >= 0 && speechVolume <= 1) updateData.speechVolume = speechVolume;
                 
                 let settings = await prisma.systemSettings.findFirst();
                 if (!settings) {

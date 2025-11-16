@@ -218,11 +218,6 @@ export default function DisplayBoard() {
       const callCount = token.callCount || 1;
       const isUrgent = token.ctasLevel === 1 || token.ctasLevel === 2;
       
-      // Skip announcement for Triage zone calls (patients are being called FOR triage, not TO a destination)
-      if (zoneName === 'Triage' || zoneName === 'فرز' || zoneName.toLowerCase().includes('triage')) {
-        return;
-      }
-      
       let text = '';
       
       if (callCount === 1) {

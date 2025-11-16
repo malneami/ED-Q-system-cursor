@@ -124,6 +124,25 @@ export function VoiceSettings({
 
   return (
     <div className="space-y-6">
+      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex items-start justify-between">
+        <div>
+          <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-1">
+            Need More Arabic Voices?
+          </h4>
+          <p className="text-sm text-blue-800 dark:text-blue-200">
+            Install free high-quality Arabic voices on your device to get more options. See our detailed guide for Windows, Mac, and Linux.
+          </p>
+        </div>
+        <a
+          href="/voice-diagnostics"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm whitespace-nowrap ml-4"
+        >
+          🔊 Voice Guide
+        </a>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

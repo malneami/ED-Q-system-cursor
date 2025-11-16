@@ -4,6 +4,7 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { Input } from '../components/Input';
+import { VoiceSettings } from '../components/VoiceSettings';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -40,6 +41,11 @@ type SystemSettings = {
   autoDeleteTicketsAfterHours: number;
   currentDailyToken: number;
   lastResetDate: string;
+  englishVoiceName?: string | null;
+  arabicVoiceName?: string | null;
+  speechRate?: number;
+  speechPitch?: number;
+  speechVolume?: number;
 };
 
 type Tab = 'zones' | 'system' | 'users';
@@ -514,100 +520,120 @@ export default function Settings() {
           )}
 
           {activeTab === 'system' && (
-            !systemSettings ? (
-              <Card title="System Settings">
-                <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                  Loading settings...
-                </div>
-              </Card>
-            ) : (
-            <Card title="System Settings">
-              <div className="space-y-4 max-w-2xl">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Hospital Name
-                  </label>
-                  <Input
-                    value={systemSettings.hospitalName}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, hospitalName: e.target.value })}
-                    placeholder="Emergency Department"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Token Prefix
-                  </label>
-                  <Input
-                    value={systemSettings.tokenPrefix}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, tokenPrefix: e.target.value })}
-                    placeholder="ED"
-                  />
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Example: {systemSettings.tokenPrefix}-001
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Auto-increment Start Number
-                  </label>
-                  <Input
-                    type="number"
-                    value={systemSettings.autoIncrementStart}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, autoIncrementStart: Number(e.target.value) })}
-                    min="1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Display Board Refresh Rate (ms)
-                  </label>
-                  <Input
-                    type="number"
-                    value={systemSettings.displayRefreshRate}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, displayRefreshRate: Number(e.target.value) })}
-                    min="1000"
-                    step="1000"
-                  />
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Current: {systemSettings.displayRefreshRate / 1000} seconds
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Daily Token Reset Time
-                  </label>
-                  <Input
-                    type="time"
-                    value={systemSettings.tokenResetTime}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, tokenResetTime: e.target.value })}
-                  />
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Token counter resets to 1 at this time daily (24-hour format)
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Auto-Delete Old Tickets After (hours)
-                  </label>
-                  <Input
-                    type="number"
-                    value={systemSettings.autoDeleteTicketsAfterHours}
-                    onChange={(e) => setSystemSettings({ ...systemSettings, autoDeleteTicketsAfterHours: Number(e.target.value) })}
-                    min="1"
-                    step="1"
-                  />
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    All tickets older than this will be automatically deleted (default: 24 hours)
-                  </p>
-                </div>
-                <div className="pt-4">
-                  <Button onClick={handleSaveSystemSettings} disabled={loading}>
-                    {loading ? 'Saving...' : 'Save Settings'}
-                  </Button>
-                </div>
-              </div>
-            </Card>
-            )
+            <>
+              {!systemSettings ? (
+                <Card title="System Settings">
+                  <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+                    Loading settings...
+                  </div>
+                </Card>
+              ) : (
+                <>
+                  <Card title="System Settings">
+                    <div className="space-y-4 max-w-2xl">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Hospital Name
+                        </label>
+                        <Input
+                          value={systemSettings.hospitalName}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, hospitalName: e.target.value })}
+                          placeholder="Emergency Department"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Token Prefix
+                        </label>
+                        <Input
+                          value={systemSettings.tokenPrefix}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, tokenPrefix: e.target.value })}
+                          placeholder="ED"
+                        />
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          Example: {systemSettings.tokenPrefix}-001
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Auto-increment Start Number
+                        </label>
+                        <Input
+                          type="number"
+                          value={systemSettings.autoIncrementStart}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, autoIncrementStart: Number(e.target.value) })}
+                          min="1"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Display Board Refresh Rate (ms)
+                        </label>
+                        <Input
+                          type="number"
+                          value={systemSettings.displayRefreshRate}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, displayRefreshRate: Number(e.target.value) })}
+                          min="1000"
+                          step="1000"
+                        />
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          Current: {systemSettings.displayRefreshRate / 1000} seconds
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Daily Token Reset Time
+                        </label>
+                        <Input
+                          type="time"
+                          value={systemSettings.tokenResetTime}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, tokenResetTime: e.target.value })}
+                        />
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          Token counter resets to 1 at this time daily (24-hour format)
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Auto-Delete Old Tickets After (hours)
+                        </label>
+                        <Input
+                          type="number"
+                          value={systemSettings.autoDeleteTicketsAfterHours}
+                          onChange={(e) => setSystemSettings({ ...systemSettings, autoDeleteTicketsAfterHours: Number(e.target.value) })}
+                          min="1"
+                          step="1"
+                        />
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          All tickets older than this will be automatically deleted (default: 24 hours)
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card title="Voice & Audio Settings">
+                    <VoiceSettings
+                      englishVoiceName={systemSettings.englishVoiceName}
+                      arabicVoiceName={systemSettings.arabicVoiceName}
+                      speechRate={systemSettings.speechRate || 1.0}
+                      speechPitch={systemSettings.speechPitch || 1.0}
+                      speechVolume={systemSettings.speechVolume || 1.0}
+                      onChange={(voiceSettings) => {
+                        setSystemSettings({
+                          ...systemSettings,
+                          ...voiceSettings
+                        });
+                      }}
+                    />
+                    <div className="mt-6">
+                      <Button onClick={handleSaveSystemSettings} disabled={loading}>
+                        {loading ? 'Saving...' : 'Save Voice Settings'}
+                      </Button>
+                    </div>
+                  </Card>
+                </>
+              )}
+            </>
           )}
 
           {activeTab === 'users' && (

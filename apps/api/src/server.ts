@@ -711,7 +711,11 @@ app.post('/queues/:zoneId/call-next', async (req, res) => {
         });
         const updatedTicket = await prisma.ticket.update({
                 where: { id: next.ticketId },
-                data: { status: 'called', currentRoomId: room?.id },
+                data: { 
+                        status: 'called', 
+                        currentZoneId: zoneId,
+                        currentRoomId: room?.id 
+                },
         });
         const ev = await prisma.callEvent.create({
                 data: {

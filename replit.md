@@ -64,6 +64,8 @@ The project is organized as a monorepo:
 - **Atomic Token Generation**: Token issuance uses Prisma transactions with atomic increment operations to prevent duplicate tokens under concurrent load. The `currentDailyToken` field is incremented within a transaction with row-level locking, ensuring thread-safe token generation.
 - **Background Scheduler**: A background job runs every minute to check for daily reset time and auto-delete conditions, ensuring tokens reset at the configured time and old tickets are automatically purged.
 - **Legacy Data Handling**: Auto-delete logic handles both new tickets (with `registrationDate`) and legacy tickets (falling back to `createdAt`) for backward compatibility.
+- **Triage Page Data Loading**: The Triage page fetches waiting patients from the Triage zone's queue endpoint (`/queues/{triageZoneId}`) instead of a generic tickets endpoint. This ensures accurate display of patients awaiting triage assessment. The implementation caches the zones state to minimize redundant API calls during SSE updates.
+- **Display Board Real-Time Updates**: The display board shows only the most recently called patient in large, room-visible text. Backend sorts called tickets by call timestamp (ascending), ensuring the last array element is always the newest call. SSE updates provide instant (<2s) refresh across all pages.
 
 ## External Dependencies
 - **PostgreSQL**: Replit's managed PostgreSQL database.

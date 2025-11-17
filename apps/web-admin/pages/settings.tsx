@@ -676,7 +676,7 @@ export default function Settings() {
                             variant={
                               user.role === 'ADMIN' ? 'danger' :
                               user.role === 'DOCTOR' ? 'success' :
-                              user.role === 'NURSE' ? 'info' :
+                              user.role === 'NURSE' ? 'primary' :
                               'default'
                             }
                           >
@@ -694,7 +694,7 @@ export default function Settings() {
                           </Button>
                           <Button
                             size="sm"
-                            variant={user.active ? 'warning' : 'success'}
+                            variant={user.active ? 'danger' : 'primary'}
                             onClick={() => handleToggleUserActive(user.id, user.active)}
                           >
                             {user.active ? 'Deactivate' : 'Activate'}

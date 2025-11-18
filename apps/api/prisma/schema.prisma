@@ -107,6 +107,12 @@ model AuditLog {
   at          DateTime @default(now())
 }
 
+enum AnnouncementLanguage {
+  ARABIC
+  ENGLISH
+  BOTH
+}
+
 model SystemSettings {
   id                  String   @id @default(cuid())
   hospitalName        String   @default("Emergency Department")
@@ -122,6 +128,10 @@ model SystemSettings {
   speechRate          Float    @default(1.0)
   speechPitch         Float    @default(1.0)
   speechVolume        Float    @default(1.0)
+  enableAnnouncements Boolean  @default(true)
+  announcementLanguage AnnouncementLanguage @default(BOTH)
+  announcementDelay   Int      @default(500)
+  enableStaffAnnouncements Boolean @default(true)
   updatedAt           DateTime @updatedAt
 }
 

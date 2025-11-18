@@ -46,6 +46,10 @@ type SystemSettings = {
   speechRate?: number;
   speechPitch?: number;
   speechVolume?: number;
+  enableAnnouncements?: boolean;
+  announcementLanguage?: 'ARABIC' | 'ENGLISH' | 'BOTH';
+  announcementDelay?: number;
+  enableStaffAnnouncements?: boolean;
 };
 
 type Tab = 'zones' | 'system' | 'users';
@@ -329,6 +333,46 @@ export default function Settings() {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleTestAnnouncement() {
+    if (!systemSettings) return;
+    try {
+      const { voiceAnnouncementManager } = await import('../utils/voiceAnnouncement');
+      const { generateAnnouncement } = await import('../utils/smartAnnouncement');
+      
+      // Test with sample data
+      const testContext = {
+        token: 'ED-15',
+        zoneName: 'Triage',
+        zoneNameAr: 'الفرز',
+        roomCode: 'T1',
+        roomCodeAr: 'ت1',
+        ctasLevel: 3 as const,
+        callCount: 1,
+        hospitalName: systemSettings.hospitalName
+      };
+
+      const language = (systemSettings.announcementLanguage || 'BOTH') as 'ARABIC' | 'ENGLISH' | 'BOTH';
+      
+      voiceAnnouncementManager.announce(testContext, {
+        language,
+        delay: systemSettings.announcementDelay ?? 500,
+        enableAnnouncements: true,
+        voiceSettings: {
+          arabicVoiceName: systemSettings.arabicVoiceName,
+          englishVoiceName: systemSettings.englishVoiceName,
+          speechRate: systemSettings.speechRate ?? 0.85,
+          speechPitch: systemSettings.speechPitch ?? 1.0,
+          speechVolume: systemSettings.speechVolume ?? 1.0
+        }
+      });
+
+      setStatus('🔊 Playing test announcement...');
+      setTimeout(() => setStatus(''), 5000);
+    } catch (err: any) {
+      setError('Failed to play test announcement: ' + err.message);
     }
   }
 
@@ -618,6 +662,10 @@ export default function Settings() {
                       speechRate={systemSettings.speechRate || 1.0}
                       speechPitch={systemSettings.speechPitch || 1.0}
                       speechVolume={systemSettings.speechVolume || 1.0}
+                      enableAnnouncements={systemSettings.enableAnnouncements ?? true}
+                      announcementLanguage={systemSettings.announcementLanguage || 'BOTH'}
+                      announcementDelay={systemSettings.announcementDelay ?? 500}
+                      enableStaffAnnouncements={systemSettings.enableStaffAnnouncements ?? true}
                       onChange={(voiceSettings) => {
                         setSystemSettings({
                           ...systemSettings,
@@ -625,9 +673,16 @@ export default function Settings() {
                         });
                       }}
                     />
-                    <div className="mt-6">
+                    <div className="mt-6 flex gap-3">
                       <Button onClick={handleSaveSystemSettings} disabled={loading}>
                         {loading ? 'Saving...' : 'Save Voice Settings'}
+                      </Button>
+                      <Button 
+                        variant="secondary" 
+                        onClick={handleTestAnnouncement}
+                        disabled={loading}
+                      >
+                        🔊 Test Announcement
                       </Button>
                     </div>
                   </Card>

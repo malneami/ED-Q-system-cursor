@@ -8,7 +8,14 @@
   "scripts": {
     "dev:api": "npm run -w @ed-q/api dev",
     "dev:display": "npm run -w @ed-q/web-display dev",
-    "dev:admin": "npm run -w @ed-q/web-admin dev"
+    "dev:admin": "npm run -w @ed-q/web-admin dev",
+    "build": "npm run -w @ed-q/api build && npm run -w @ed-q/web-admin build && npm run -w @ed-q/web-display build",
+    "build:api": "npm run -w @ed-q/api build",
+    "build:admin": "npm run -w @ed-q/web-admin build",
+    "build:display": "npm run -w @ed-q/web-display build",
+    "start:api": "npm run -w @ed-q/api start",
+    "start:admin": "npm run -w @ed-q/web-admin start",
+    "start:display": "npm run -w @ed-q/web-display start"
   },
   "engines": {
     "node": ">=18.17.0"

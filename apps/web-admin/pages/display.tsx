@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/Button';
+import { voiceAnnouncementManager, type AnnouncementLanguage } from '../utils/voiceAnnouncement';
+import type { AnnouncementContext } from '../utils/smartAnnouncement';
 
 type DisplayToken = { token: string; zoneName?: string; zoneNameAr?: string; roomCode?: string; roomCodeAr?: string; ctasLevel?: 1 | 2 | 3 | 4 | 5; callCount?: number };
 type DisplaySnapshot = {
@@ -20,6 +22,10 @@ type SystemSettings = {
   speechRate?: number;
   speechPitch?: number;
   speechVolume?: number;
+  enableAnnouncements?: boolean;
+  announcementLanguage?: 'ARABIC' | 'ENGLISH' | 'BOTH';
+  announcementDelay?: number;
+  enableStaffAnnouncements?: boolean;
 };
 
 function formatToken(token?: string | null): string {
@@ -209,55 +215,47 @@ export default function DisplayBoard() {
   }
 
   function speakArabic(token: DisplayToken) {
+    if (!systemSettings?.enableAnnouncements) {
+      return;
+    }
+
     try {
-      if (!('speechSynthesis' in window)) return;
+      const context: AnnouncementContext = {
+        token: token.token,
+        zoneName: token.zoneName,
+        zoneNameAr: token.zoneNameAr,
+        roomCode: token.roomCode,
+        roomCodeAr: token.roomCodeAr,
+        ctasLevel: token.ctasLevel,
+        callCount: token.callCount || 1,
+        hospitalName: systemSettings.hospitalName
+      };
+
+      const language = (systemSettings.announcementLanguage || 'BOTH') as AnnouncementLanguage;
       
-      const formattedToken = formatToken(token.token);
-      const zoneName = token.zoneNameAr || token.zoneName || '';
-      const roomCode = token.roomCodeAr || token.roomCode || '';
-      const callCount = token.callCount || 1;
-      const isUrgent = token.ctasLevel === 1 || token.ctasLevel === 2;
+      // Adjust speech rate for urgent cases
+      let speechRate = systemSettings.speechRate ?? 0.85;
+      let speechVolume = systemSettings.speechVolume ?? 1.0;
       
-      let text = '';
-      
-      if (callCount === 1) {
-        text = `المريض رقم ${formattedToken}، توجه إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
-      } else {
-        text = `المريض رقم ${formattedToken}، يرجى التوجه فوراً إلى ${zoneName}${roomCode ? ` غرفة ${roomCode}` : ''}`;
+      if (context.ctasLevel === 1 || context.ctasLevel === 2) {
+        speechRate = Math.min(speechRate * 1.1, 1.5);
+        speechVolume = Math.min(speechVolume * 1.1, 1.0);
       }
-      
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ar-SA';
-      
-      let baseRate = systemSettings?.speechRate ?? 0.85;
-      let baseVolume = systemSettings?.speechVolume ?? 1.0;
-      
-      if (isUrgent) {
-        baseRate = Math.min(baseRate * 1.1, 1.5);
-        baseVolume = Math.min(baseVolume * 1.1, 1.0);
-      }
-      
-      utterance.rate = baseRate;
-      utterance.pitch = systemSettings?.speechPitch ?? 1.0;
-      utterance.volume = baseVolume;
-      
-      const voices = speechSynthesis.getVoices();
-      
-      let selectedVoice = null;
-      if (systemSettings?.arabicVoiceName) {
-        selectedVoice = voices.find(v => v.name === systemSettings.arabicVoiceName);
-      }
-      
-      if (!selectedVoice) {
-        selectedVoice = voices.find(v => v.lang.startsWith('ar'));
-      }
-      
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-      }
-      
-      speechSynthesis.speak(utterance);
-    } catch {
+
+      voiceAnnouncementManager.announce(context, {
+        language,
+        delay: systemSettings.announcementDelay ?? 500,
+        enableAnnouncements: true,
+        voiceSettings: {
+          arabicVoiceName: systemSettings.arabicVoiceName,
+          englishVoiceName: systemSettings.englishVoiceName,
+          speechRate,
+          speechPitch: systemSettings.speechPitch ?? 1.0,
+          speechVolume
+        }
+      });
+    } catch (error) {
+      console.error('Announcement error:', error);
     }
   }
 

@@ -11,12 +11,20 @@ interface VoiceSettingsProps {
   speechRate?: number;
   speechPitch?: number;
   speechVolume?: number;
+  enableAnnouncements?: boolean;
+  announcementLanguage?: 'ARABIC' | 'ENGLISH' | 'BOTH';
+  announcementDelay?: number;
+  enableStaffAnnouncements?: boolean;
   onChange: (settings: {
     englishVoiceName?: string;
     arabicVoiceName?: string;
     speechRate?: number;
     speechPitch?: number;
     speechVolume?: number;
+    enableAnnouncements?: boolean;
+    announcementLanguage?: 'ARABIC' | 'ENGLISH' | 'BOTH';
+    announcementDelay?: number;
+    enableStaffAnnouncements?: boolean;
   }) => void;
 }
 
@@ -26,6 +34,10 @@ export function VoiceSettings({
   speechRate = 1.0,
   speechPitch = 1.0,
   speechVolume = 1.0,
+  enableAnnouncements = true,
+  announcementLanguage = 'BOTH',
+  announcementDelay = 500,
+  enableStaffAnnouncements = true,
   onChange
 }: VoiceSettingsProps) {
   const [englishVoices, setEnglishVoices] = useState<Voice[]>([]);
@@ -35,6 +47,10 @@ export function VoiceSettings({
   const [localRate, setLocalRate] = useState(speechRate);
   const [localPitch, setLocalPitch] = useState(speechPitch);
   const [localVolume, setLocalVolume] = useState(speechVolume);
+  const [localEnableAnnouncements, setLocalEnableAnnouncements] = useState(enableAnnouncements);
+  const [localAnnouncementLanguage, setLocalAnnouncementLanguage] = useState<'ARABIC' | 'ENGLISH' | 'BOTH'>(announcementLanguage);
+  const [localAnnouncementDelay, setLocalAnnouncementDelay] = useState(announcementDelay);
+  const [localEnableStaffAnnouncements, setLocalEnableStaffAnnouncements] = useState(enableStaffAnnouncements);
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
@@ -53,8 +69,20 @@ export function VoiceSettings({
     if (speechVolume !== undefined) {
       setLocalVolume(speechVolume);
     }
+    if (enableAnnouncements !== undefined) {
+      setLocalEnableAnnouncements(enableAnnouncements);
+    }
+    if (announcementLanguage !== undefined) {
+      setLocalAnnouncementLanguage(announcementLanguage);
+    }
+    if (announcementDelay !== undefined) {
+      setLocalAnnouncementDelay(announcementDelay);
+    }
+    if (enableStaffAnnouncements !== undefined) {
+      setLocalEnableStaffAnnouncements(enableStaffAnnouncements);
+    }
     setIsInitialized(true);
-  }, [englishVoiceName, arabicVoiceName, speechRate, speechPitch, speechVolume]);
+  }, [englishVoiceName, arabicVoiceName, speechRate, speechPitch, speechVolume, enableAnnouncements, announcementLanguage, announcementDelay, enableStaffAnnouncements]);
 
   useEffect(() => {
     loadVoices();
@@ -73,14 +101,92 @@ export function VoiceSettings({
       voice.lang.includes('EN')
     );
     
-    const arabic = voices.filter(voice => 
+    const detectedArabic = voices.filter(voice => 
       voice.lang.startsWith('ar') || 
       voice.lang.includes('AR') ||
       voice.name.toLowerCase().includes('arabic')
     );
 
+    // Predefined Arabic voice names to look for (common names that might be installed)
+    const predefinedArabicNames = [
+      // Microsoft Windows Arabic Voices
+      'Microsoft Hoda',
+      'Microsoft Naayf',
+      'Microsoft Zira',
+      'Microsoft Salma',
+      'Microsoft Hoda - Arabic (Egypt)',
+      'Microsoft Naayf - Arabic (Saudi Arabia)',
+      'Microsoft Hoda Desktop',
+      'Microsoft Naayf Desktop',
+      // macOS Arabic Voices
+      'Maged (Enhanced)',
+      'Maged',
+      'Majed',
+      'Tarik',
+      'Laila',
+      'Mariam',
+      'Siri (Arabic)',
+      'Siri Arabic',
+      'Maged Enhanced',
+      'Majed Enhanced',
+      'Tarik Enhanced',
+      'Laila Enhanced',
+      // Google/Azure Arabic Voices
+      'ar-XA-Wavenet-A',
+      'ar-XA-Wavenet-B',
+      'ar-XA-Wavenet-C',
+      'ar-XA-Wavenet-D',
+      'ar-SA-Wavenet-A',
+      'ar-SA-Wavenet-B',
+      'ar-SA-Wavenet-C',
+      'ar-SA-Wavenet-D',
+      'ar-EG-Wavenet-A',
+      'ar-EG-Wavenet-B',
+      'ar-EG-Wavenet-C',
+      'ar-EG-Wavenet-D',
+      // Amazon Polly Arabic Voices
+      'Zeina',
+      'Zeina - Arabic',
+      // Other Common Arabic Voices
+      'Arabic',
+      'Arabic Male',
+      'Arabic Female',
+      'Saudi Arabic',
+      'Egyptian Arabic',
+      'Gulf Arabic',
+      'Levantine Arabic',
+    ];
+
+    // Only include predefined voices if they're actually detected
+    const allArabic: Voice[] = [];
+    
+    // First, add all detected Arabic voices
+    detectedArabic.forEach(v => {
+      allArabic.push({ name: v.name, lang: v.lang });
+    });
+
+    // Then, check for predefined voices by name (case-insensitive partial match)
+    predefinedArabicNames.forEach(predefinedName => {
+      const found = voices.find(v => 
+        v.name.toLowerCase().includes(predefinedName.toLowerCase()) ||
+        predefinedName.toLowerCase().includes(v.name.toLowerCase())
+      );
+      if (found && !allArabic.some(a => a.name === found.name)) {
+        allArabic.push({ name: found.name, lang: found.lang });
+      }
+    });
+
+    // Sort Arabic voices: put common ones first
+    allArabic.sort((a, b) => {
+      const aIsCommon = predefinedArabicNames.some(p => a.name.toLowerCase().includes(p.toLowerCase()));
+      const bIsCommon = predefinedArabicNames.some(p => b.name.toLowerCase().includes(p.toLowerCase()));
+      if (aIsCommon && !bIsCommon) return -1;
+      if (!aIsCommon && bIsCommon) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
     setEnglishVoices(english.map(v => ({ name: v.name, lang: v.lang })));
-    setArabicVoices(arabic.map(v => ({ name: v.name, lang: v.lang })));
+    setArabicVoices(allArabic);
   }
 
   function handleChange() {
@@ -91,13 +197,17 @@ export function VoiceSettings({
       arabicVoiceName: localArabicVoice || undefined,
       speechRate: localRate,
       speechPitch: localPitch,
-      speechVolume: localVolume
+      speechVolume: localVolume,
+      enableAnnouncements: localEnableAnnouncements,
+      announcementLanguage: localAnnouncementLanguage,
+      announcementDelay: localAnnouncementDelay,
+      enableStaffAnnouncements: localEnableStaffAnnouncements
     });
   }
 
   useEffect(() => {
     handleChange();
-  }, [localEnglishVoice, localArabicVoice, localRate, localPitch, localVolume, isInitialized]);
+  }, [localEnglishVoice, localArabicVoice, localRate, localPitch, localVolume, localEnableAnnouncements, localAnnouncementLanguage, localAnnouncementDelay, localEnableStaffAnnouncements, isInitialized]);
 
   function testVoice(text: string, voiceName: string, lang: string) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -105,10 +215,32 @@ export function VoiceSettings({
     window.speechSynthesis.cancel();
     
     const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(v => v.name === voiceName);
+    // Try exact match first
+    let voice = voices.find(v => v.name === voiceName);
+    
+    // If not found, try case-insensitive match
+    if (!voice) {
+      voice = voices.find(v => v.name.toLowerCase() === voiceName.toLowerCase());
+    }
+    
+    // If still not found, try partial match
+    if (!voice) {
+      voice = voices.find(v => 
+        v.name.toLowerCase().includes(voiceName.toLowerCase()) ||
+        voiceName.toLowerCase().includes(v.name.toLowerCase())
+      );
+    }
+    
+    // If still not found, try to find any Arabic voice as fallback
+    if (!voice && lang.startsWith('ar')) {
+      voice = voices.find(v => v.lang.startsWith('ar'));
+      if (voice) {
+        alert(`Voice "${voiceName}" not found. Using "${voice.name}" as fallback.`);
+      }
+    }
     
     if (!voice) {
-      alert('Voice not found. Please select a different voice.');
+      alert(`Voice "${voiceName}" not found. Please install Arabic language support or select a different voice from the dropdown.`);
       return;
     }
 
@@ -204,9 +336,22 @@ export function VoiceSettings({
             </button>
           )}
           {arabicVoices.length === 0 && (
-            <p className="mt-2 text-sm text-yellow-600 dark:text-yellow-400">
-              ⚠️ No Arabic voices detected. Install Arabic language pack in your OS.
-            </p>
+            <div className="mt-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md">
+              <p className="text-sm text-yellow-800 dark:text-yellow-200 font-medium mb-1">
+                ⚠️ No Arabic voices detected
+              </p>
+              <p className="text-xs text-yellow-700 dark:text-yellow-300 mb-2">
+                Install Arabic language support in your operating system, then restart your browser.
+              </p>
+              <a
+                href="/voice-diagnostics"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-yellow-800 dark:text-yellow-200 underline hover:text-yellow-900 dark:hover:text-yellow-100"
+              >
+                📖 View installation guide →
+              </a>
+            </div>
           )}
         </div>
       </div>
@@ -291,6 +436,94 @@ export function VoiceSettings({
               <span>Max (100%)</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">
+          Announcement Settings
+        </h3>
+        
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Enable Announcements
+              </label>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Enable voice announcements on display board
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={localEnableAnnouncements}
+              onChange={(e) => setLocalEnableAnnouncements(e.target.checked)}
+              className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
+            />
+          </div>
+
+          {localEnableAnnouncements && (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Announcement Language
+                </label>
+                <select
+                  value={localAnnouncementLanguage}
+                  onChange={(e) => setLocalAnnouncementLanguage(e.target.value as 'ARABIC' | 'ENGLISH' | 'BOTH')}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md 
+                           bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100
+                           focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="BOTH">Both (Arabic + English)</option>
+                  <option value="ARABIC">Arabic Only</option>
+                  <option value="ENGLISH">English Only</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Delay Between Languages
+                  </label>
+                  <span className="text-sm font-mono text-gray-600 dark:text-gray-400">
+                    {localAnnouncementDelay}ms
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2000"
+                  step="100"
+                  value={localAnnouncementDelay}
+                  onChange={(e) => setLocalAnnouncementDelay(Number(e.target.value))}
+                  className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer"
+                />
+                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <span>No delay (0ms)</span>
+                  <span>Normal (500ms)</span>
+                  <span>Long (2000ms)</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Enable Staff Announcements
+                  </label>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Play announcements when calling patients in Flow Board and Triage
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={localEnableStaffAnnouncements}
+                  onChange={(e) => setLocalEnableStaffAnnouncements(e.target.checked)}
+                  className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

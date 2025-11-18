@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, Checkbox, BulkActionsToolbar, PriorityBoostModal } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
 import { AncillaryOrder, AncillaryOrderType, AncillaryOrderStatus, Label } from '../../../packages/shared/src/types';
+import { voiceAnnouncementManager, type AnnouncementLanguage } from '../utils/voiceAnnouncement';
+import type { AnnouncementContext } from '../utils/smartAnnouncement';
 
 type Zone = { id: string; name: string };
 type Room = { id: string; code: string; zoneId: string };
@@ -16,7 +18,7 @@ function formatToken(token?: string | null): string {
 }
 
 export default function FlowBoard() {
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
   const [zones, setZones] = useState<Zone[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedZone, setSelectedZone] = useState<string>('');
@@ -36,6 +38,7 @@ export default function FlowBoard() {
   const [ancillaryOrders, setAncillaryOrders] = useState<Record<string, AncillaryOrder[]>>({});
   const [ticketLabels, setTicketLabels] = useState<Record<string, Label[]>>({});
   const [availableLabels, setAvailableLabels] = useState<Label[]>([]);
+  const [systemSettings, setSystemSettings] = useState<any>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -55,10 +58,12 @@ export default function FlowBoard() {
       fetch(`${apiBase}/zones`).then((r) => r.json()),
       fetch(`${apiBase}/rooms`).then((r) => r.json()),
       fetch(`${apiBase}/labels`).then((r) => r.json()).catch(() => []),
-    ]).then(([z, r, labels]) => {
+      fetch(`${apiBase}/settings/system`).then((r) => r.json()).catch(() => null),
+    ]).then(([z, r, labels, settings]) => {
       setZones(z);
       setRooms(r);
       setAvailableLabels(labels);
+      setSystemSettings(settings);
       if (z.length > 0) setSelectedZone(z[0].id);
       setLoading(false);
     }).catch(() => setLoading(false));
@@ -108,8 +113,42 @@ export default function FlowBoard() {
         throw new Error(err.error || res.statusText);
       }
       
+      const result = await res.json();
+      const calledTicket = result.called;
+      
+      // Make voice announcement if enabled
+      if (systemSettings?.enableStaffAnnouncements && systemSettings?.enableAnnouncements && calledTicket) {
+        const selectedZoneData = zones.find(z => z.id === selectedZone);
+        const selectedRoomData = roomCode ? rooms.find(r => r.code === roomCode || r.id === roomCode) : null;
+        
+        const context: AnnouncementContext = {
+          token: calledTicket.token,
+          zoneName: selectedZoneData?.name,
+          roomCode: selectedRoomData?.code,
+          ctasLevel: calledTicket.ctasLevel,
+          callCount: 1,
+          hospitalName: systemSettings.hospitalName
+        };
+
+        const language = (systemSettings.announcementLanguage || 'BOTH') as AnnouncementLanguage;
+        
+        voiceAnnouncementManager.announce(context, {
+          language,
+          delay: systemSettings.announcementDelay ?? 500,
+          enableAnnouncements: true,
+          voiceSettings: {
+            arabicVoiceName: systemSettings.arabicVoiceName,
+            englishVoiceName: systemSettings.englishVoiceName,
+            speechRate: systemSettings.speechRate ?? 0.85,
+            speechPitch: systemSettings.speechPitch ?? 1.0,
+            speechVolume: systemSettings.speechVolume ?? 1.0
+          }
+        });
+      }
+      
       setStatus('✅ Patient called');
       setTimeout(() => setStatus(''), 3000);
+      fetchQueue();
     } catch (err: any) {
       setError(err.message || 'Call failed');
     } finally {

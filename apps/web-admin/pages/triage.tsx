@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Layout, Card, Button, Select, Badge, Loading, ErrorMessage, SearchBar, Checkbox, BulkActionsToolbar } from '../components';
 import { useQueueStream } from '../hooks/useQueueStream';
 import type { SearchBarRef } from '../components/ui/SearchBar';
+import { voiceAnnouncementManager, type AnnouncementLanguage } from '../utils/voiceAnnouncement';
+import type { AnnouncementContext } from '../utils/smartAnnouncement';
 
 type Zone = { id: string; name: string };
 type Ticket = { id: string; token: string; status: string; mrn?: string; name?: string; ctasLevel?: number };
@@ -26,7 +28,7 @@ export default function Triage() {
   const [calledPatients, setCalledPatients] = useState<Ticket[]>([]);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
   const [ctasById, setCtasById] = useState<Record<string, number>>({});
   const [zoneById, setZoneById] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -39,6 +41,7 @@ export default function Triage() {
   const [rooms, setRooms] = useState<Array<{id: string; code: string; zoneId: string}>>([]);
   const [selectedCallNextZone, setSelectedCallNextZone] = useState<string>('');
   const [selectedCallNextRoom, setSelectedCallNextRoom] = useState<string>('');
+  const [systemSettings, setSystemSettings] = useState<any>(null);
   
   const { data: queueData, isConnected, lastUpdated } = useQueueStream();
 
@@ -100,6 +103,7 @@ export default function Triage() {
       }
     }).catch(() => {});
     fetch(`${apiBase}/rooms`).then((r) => r.json()).then(setRooms).catch(() => {});
+    fetch(`${apiBase}/settings/system`).then((r) => r.json()).then(setSystemSettings).catch(() => {});
     fetchPretriageQueue();
   }, [apiBase, fetchPretriageQueue]);
 
@@ -167,8 +171,92 @@ export default function Triage() {
       
       setStatus('✅ Patient triaged successfully');
       setTimeout(() => setStatus(''), 3000);
+      fetchPretriageQueue();
     } catch (err: any) {
       setError(err.message || 'Triage failed');
+    } finally {
+      setProcessing('');
+    }
+  }
+
+  async function handleRecall(ticketId: string) {
+    setProcessing(`recall-${ticketId}`);
+    setError('');
+    
+    try {
+      const res = await fetch(`${apiBase}/calls/${ticketId}/recall`, {
+        method: 'POST',
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+
+      const result = await res.json();
+      const recalledTicket = result.recalled;
+      
+      // Make voice announcement if enabled
+      if (systemSettings?.enableStaffAnnouncements && systemSettings?.enableAnnouncements && recalledTicket) {
+        const triageZone = zones.find((z) => z.name === 'Triage');
+        
+        const context: AnnouncementContext = {
+          token: recalledTicket.token,
+          zoneName: triageZone?.name || 'Triage',
+          ctasLevel: recalledTicket.ctasLevel,
+          callCount: 2, // This is a recall
+          hospitalName: systemSettings.hospitalName
+        };
+
+        const language = (systemSettings.announcementLanguage || 'BOTH') as AnnouncementLanguage;
+        
+        voiceAnnouncementManager.announce(context, {
+          language,
+          delay: systemSettings.announcementDelay ?? 500,
+          enableAnnouncements: true,
+          voiceSettings: {
+            arabicVoiceName: systemSettings.arabicVoiceName,
+            englishVoiceName: systemSettings.englishVoiceName,
+            speechRate: systemSettings.speechRate ?? 0.85,
+            speechPitch: systemSettings.speechPitch ?? 1.0,
+            speechVolume: systemSettings.speechVolume ?? 1.0
+          }
+        });
+      }
+      
+      setStatus('📞 Patient recalled');
+      setTimeout(() => setStatus(''), 3000);
+      fetchPretriageQueue();
+    } catch (err: any) {
+      setError(err.message || 'Recall failed');
+    } finally {
+      setProcessing('');
+    }
+  }
+
+  async function handleNoShow(ticketId: string) {
+    if (!confirm('Mark this patient as No Show? This will remove them from the called list.')) {
+      return;
+    }
+
+    setProcessing(`noshow-${ticketId}`);
+    setError('');
+    
+    try {
+      const res = await fetch(`${apiBase}/tickets/${ticketId}/noshow`, {
+        method: 'POST',
+      });
+      
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || res.statusText);
+      }
+      
+      setStatus('❌ Patient marked as No Show');
+      setTimeout(() => setStatus(''), 3000);
+      fetchPretriageQueue();
+    } catch (err: any) {
+      setError(err.message || 'No Show failed');
     } finally {
       setProcessing('');
     }
@@ -267,9 +355,42 @@ export default function Triage() {
         throw new Error(err.error || res.statusText);
       }
       
+      const result = await res.json();
+      const calledTicket = result.called;
+      
+      // Make voice announcement if enabled
+      if (systemSettings?.enableStaffAnnouncements && systemSettings?.enableAnnouncements && calledTicket) {
+        const selectedRoomData = selectedCallNextRoom ? rooms.find(r => r.id === selectedCallNextRoom) : null;
+        
+        const context: AnnouncementContext = {
+          token: calledTicket.token,
+          zoneName: targetZone.name,
+          roomCode: selectedRoomData?.code,
+          ctasLevel: calledTicket.ctasLevel,
+          callCount: 1,
+          hospitalName: systemSettings.hospitalName
+        };
+
+        const language = (systemSettings.announcementLanguage || 'BOTH') as AnnouncementLanguage;
+        
+        voiceAnnouncementManager.announce(context, {
+          language,
+          delay: systemSettings.announcementDelay ?? 500,
+          enableAnnouncements: true,
+          voiceSettings: {
+            arabicVoiceName: systemSettings.arabicVoiceName,
+            englishVoiceName: systemSettings.englishVoiceName,
+            speechRate: systemSettings.speechRate ?? 0.85,
+            speechPitch: systemSettings.speechPitch ?? 1.0,
+            speechVolume: systemSettings.speechVolume ?? 1.0
+          }
+        });
+      }
+      
       const roomText = selectedCallNextRoom ? ` to room ${rooms.find(r => r.id === selectedCallNextRoom)?.code || ''}` : '';
       setStatus(`✅ Patient called to ${targetZone.name}${roomText}`);
       setTimeout(() => setStatus(''), 3000);
+      fetchPretriageQueue();
     } catch (err: any) {
       setError(err.message || 'Call failed');
     } finally {
@@ -467,15 +588,35 @@ export default function Triage() {
                     </select>
                   </div>
 
-                  <Button
-                    className="w-full"
-                    size="sm"
-                    onClick={() => triageTicket(t.id)}
-                    loading={processing === t.id}
-                    disabled={!ctasById[t.id] || !zoneById[t.id]}
-                  >
-                    Assign & Send to {zoneById[t.id] ? zones.find(z => z.id === zoneById[t.id])?.name : 'Zone'}
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      className="flex-1"
+                      size="sm"
+                      onClick={() => triageTicket(t.id)}
+                      loading={processing === t.id}
+                      disabled={!ctasById[t.id] || !zoneById[t.id] || processing === `recall-${t.id}` || processing === `noshow-${t.id}`}
+                    >
+                      Assign & Send to {zoneById[t.id] ? zones.find(z => z.id === zoneById[t.id])?.name : 'Zone'}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleRecall(t.id)}
+                      loading={processing === `recall-${t.id}`}
+                      disabled={processing === t.id || processing === `noshow-${t.id}`}
+                    >
+                      📞 Recall
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleNoShow(t.id)}
+                      loading={processing === `noshow-${t.id}`}
+                      disabled={processing === t.id || processing === `recall-${t.id}`}
+                    >
+                      ❌ No Show
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}

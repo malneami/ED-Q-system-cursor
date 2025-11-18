@@ -25,7 +25,7 @@ export default function Registration() {
   const [name, setName] = useState('');
   const [parsedData, setParsedData] = useState<ParsedPatient[]>([]);
   const [showPreview, setShowPreview] = useState(false);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
   async function onUpload(e: React.FormEvent) {
     e.preventDefault();
